@@ -1,18 +1,11 @@
--- Numeric addresses, prefixes, endpoint text and interface routing without the device or packet stack.
-target("tau_endpoint")
-    set_kind("static")
-    add_files("endpoint.cpp", "listen.cpp")
-    add_includedirs("../include", {public = true})
-    add_headerfiles("../include/(tau/net/endpoint.hpp)", "../include/(tau/net/listen.hpp)")
-target_end()
+includes("endpoint.lua")
 
 target("tau_net")
     set_kind("static")
     add_deps("tau_endpoint", {public = true})
-    add_files("normalize.cpp", "../src/address.cpp", "../src/prefix.cpp", "../src/route*.cpp")
+    add_files("../src/route*.cpp")
     add_includedirs("../include", {public = true})
-    add_headerfiles("../include/(tau/net/normalize.hpp)", "../include/(tau/tun/address.hpp)",
-                    "../include/(tau/tun/device.hpp)", "../include/(tau/tun/route.hpp)")
+    add_headerfiles("../include/(tau/tun/device.hpp)", "../include/(tau/tun/route.hpp)")
     if is_plat("macosx") then
         add_frameworks("SystemConfiguration", "CoreFoundation", {public = true})
     end

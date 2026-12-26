@@ -16,7 +16,7 @@ The application chooses how to transport packets and which peers may exchange tr
 
 The [API guide](API.md) covers the `tau_tun` target, `tau::tun` namespace, platform setup and fuzz tests. The runtime has no package dependencies. The tests use doctest.
 
-Use `tau_endpoint` for text endpoints and numeric listener parsing. `tau_net` adds IP normalization, prefixes and interface routes. `tau_tun` adds the packet engine and device drivers. Only the last target opens TUN devices. The original endpoint API is available through the TIDE namespace aliases.
+Consumers that only need endpoint parsing, IP normalization and prefixes can include [net/endpoint.lua](net/endpoint.lua) and depend on `tau_endpoint`. The `ip_prefix` type now lives in `<tau/tun/address.hpp>` and remains available from `<tau/tun/device.hpp>`. `tau_net` adds interface routes. `tau_tun` adds the packet engine and device drivers. Only the last target opens TUN devices. The original endpoint API is available through the TIDE namespace aliases.
 
 ## Build and test
 

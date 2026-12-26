@@ -1,4 +1,4 @@
-#include "device_impl.hpp"
+#include "prefix_mask.hpp"
 
 #include <algorithm>
 #include <array>

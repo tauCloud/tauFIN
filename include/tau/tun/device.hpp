@@ -15,22 +15,6 @@
 
 namespace tau::tun
 {
-/// An address with a prefix length, e.g. 10.0.0.1/24 or fd00::1/64.
-struct ip_prefix
-{
-    ip_address address;
-    std::uint8_t length = 0;
-
-    /// "a.b.c.d/n" or "v6/n"; a bare address means a host prefix (/32 or /128).
-    [[nodiscard]] static std::optional<ip_prefix> parse(std::string_view text);
-    [[nodiscard]] std::string to_string() const;
-    /// The prefix with host bits cleared.
-    [[nodiscard]] ip_prefix network() const noexcept;
-    [[nodiscard]] bool contains(const ip_address& address) const noexcept;
-
-    friend auto operator<=>(const ip_prefix&, const ip_prefix&) = default;
-};
-
 #ifdef _WIN32
 /// The device's read-wait event (a Win32 HANDLE).
 using native_handle = void*;

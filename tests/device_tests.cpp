@@ -52,24 +52,6 @@ std::span<const std::byte> bytes_of(std::string_view text)
 }
 } // namespace
 
-TEST_CASE("ip_prefix")
-{
-    auto prefix = ip_prefix::parse("10.1.2.3/20");
-    REQUIRE(prefix);
-    CHECK(prefix->length == 20);
-    CHECK(prefix->network().to_string() == "10.1.0.0/20");
-    CHECK(prefix->contains(*ip_address::parse("10.1.15.255")));
-    CHECK_FALSE(prefix->contains(*ip_address::parse("10.1.16.0")));
-    CHECK_FALSE(prefix->contains(*ip_address::parse("::1")));
-    CHECK(ip_prefix::parse("fd00::1/64")->network().to_string() == "fd00::/64");
-    CHECK(ip_prefix::parse("192.0.2.1")->length == 32);
-    CHECK(ip_prefix::parse("::")->length == 128);
-    CHECK(ip_prefix::parse("0.0.0.0/0")->contains(*ip_address::parse("8.8.8.8")));
-    CHECK_FALSE(ip_prefix::parse("10.0.0.0/33"));
-    CHECK_FALSE(ip_prefix::parse("10.0.0.0/"));
-    CHECK_FALSE(ip_prefix::parse("nope/8"));
-}
-
 #ifndef _WIN32
 TEST_CASE("adopted descriptors: raw and address-family framing")
 {

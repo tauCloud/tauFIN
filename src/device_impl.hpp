@@ -2,6 +2,8 @@
 
 // Internal: shared state of tau::tun::device and the per-platform entry points.
 
+#include "prefix_mask.hpp"
+
 #include <array>
 #include <functional>
 #include <memory>
@@ -86,7 +88,5 @@ std::error_code apply_dns(device::implementation& impl, const dns_settings& sett
 /// Lower-case, without leading/trailing dots; nullopt for an invalid name.
 std::optional<std::string> normalize_domain(std::string_view domain);
 
-/// Contiguous network mask bytes for a prefix length.
-std::array<std::uint8_t, 16> prefix_mask(ip_version version, std::uint8_t length) noexcept;
 } // namespace detail
 } // namespace tau::tun
