@@ -10,16 +10,10 @@
 #endif
 
 #include "device_impl.hpp"
+#include "windows_ip_helper.hpp"
 
 #include <cstring>
 #include <mutex>
-
-#include <winsock2.h>
-#include <iphlpapi.h>
-#include <windows.h>
-
-#include <netioapi.h>
-#include <ws2ipdef.h>
 
 namespace tau::tun
 {

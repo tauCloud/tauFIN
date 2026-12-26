@@ -9,7 +9,7 @@ Use the address codecs on their own, add interface routing, or integrate a nativ
 - `tau_net` adds interface routing. `tau_tun` adds the packet engine and device drivers. Rebuild all three archives together when upgrading. Device access requires appropriate privileges and Windows requires Wintun.
 - The repository now follows PACE's clang-format rules.
 
-Install the complete package with `add_requires("taufin 0.1.0-alpha.2")` from tauCloud/tauRepo and `add_packages("taufin")`. The license remains MIT.
+Install the complete package with `add_requires("taufin 0.1.0-alpha.2.1")` from tauCloud/tauRepo and `add_packages("taufin")`. The license remains MIT.
 
 ## Build from source
 

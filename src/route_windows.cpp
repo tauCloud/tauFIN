@@ -9,17 +9,10 @@
 #endif
 
 #include "route_impl.hpp"
+#include "windows_ip_helper.hpp"
 
 #include <cstring>
 #include <limits>
-
-#include <winsock2.h>
-#include <ws2tcpip.h>
-#include <iphlpapi.h>
-#include <windows.h>
-
-#include <netioapi.h>
-#include <ws2ipdef.h>
 
 namespace tau::tun
 {
