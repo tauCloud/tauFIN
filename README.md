@@ -1,6 +1,6 @@
 # tauFIN
 
-[0.1.0 Alpha 1](RELEASE_NOTES.md) is a testing preview.
+[0.1.0 Alpha 2](RELEASE_NOTES.md) is a testing preview. [Alpha 1 release notes](https://github.com/tauCloud/tauFIN/releases/tag/v0.1.0-alpha.1) remain available.
 
 **Framework for IP Networking**
 
