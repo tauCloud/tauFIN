@@ -1,8 +1,8 @@
 // flow_shard(): which stack instance handles a flow.
+#include <cstring>
+
 #include <tau/tun/packet.hpp>
 #include <tau/tun/stack.hpp>
-
-#include <cstring>
 
 namespace tau::tun
 {
@@ -94,8 +94,12 @@ std::size_t quoted(ip_version version, std::span<const std::byte> body, std::siz
 }
 } // namespace
 
-std::size_t flow_shard(std::uint8_t protocol, const endpoint& device_side, const endpoint& remote,
-                       std::size_t count) noexcept
+std::size_t flow_shard(
+    std::uint8_t protocol,
+    const endpoint& device_side,
+    const endpoint& remote,
+    std::size_t count
+) noexcept
 {
     if (protocol != ip_protocol::tcp)
     {
@@ -124,15 +128,19 @@ std::size_t flow_shard(std::span<const std::byte> packet, std::size_t count) noe
     const auto& payload = ip->payload;
     if (ip->protocol == ip_protocol::tcp && payload.size() >= 4)
     {
-        return flow_shard(ip_protocol::tcp, {ip->source, read16(payload.data())}, {ip->destination, read16(payload.data() + 2)},
-                          count);
+        return flow_shard(
+            ip_protocol::tcp,
+            {ip->source, read16(payload.data())},
+            {ip->destination, read16(payload.data() + 2)},
+            count
+        );
     }
     const bool icmp = ip->protocol == (ip->version == ip_version::v4 ? ip_protocol::icmp : ip_protocol::icmpv6);
     if (icmp && !payload.empty())
     {
         const auto type = std::to_integer<std::uint8_t>(payload[0]);
-        const bool error = ip->version == ip_version::v4 ? (type == 3 || type == 11 || type == 12)
-                                                         : (type >= 1 && type <= 4);
+        const bool error =
+            ip->version == ip_version::v4 ? (type == 3 || type == 11 || type == 12) : (type >= 1 && type <= 4);
         if (error)
         {
             return quoted(ip->version, payload.subspan(4), count);

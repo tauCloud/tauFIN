@@ -23,11 +23,21 @@ public:
     static constexpr std::uint32_t limit_segments = 8;
 
     /// Still in the initial slow start, standard or conservative.
-    [[nodiscard]] bool active() const noexcept { return phase_ != phase::done; }
-    [[nodiscard]] bool conservative() const noexcept { return phase_ == phase::conservative; }
+    [[nodiscard]] bool active() const noexcept
+    {
+        return phase_ != phase::done;
+    }
+
+    [[nodiscard]] bool conservative() const noexcept
+    {
+        return phase_ == phase::conservative;
+    }
 
     /// A congestion event or a timeout ends the initial slow start for good.
-    void stop() noexcept { phase_ = phase::done; }
+    void stop() noexcept
+    {
+        phase_ = phase::done;
+    }
 
     /// An RTT sample taken from an ACK.
     void on_rtt(microseconds sample) noexcept

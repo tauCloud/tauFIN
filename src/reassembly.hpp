@@ -2,12 +2,12 @@
 
 // Internal: bounded IPv4/IPv6 fragment reassembly (RFC 791, RFC 8200 4.5, RFC 5722).
 
-#include <tau/tun/packet.hpp>
-#include <tau/tun/stack.hpp>
-
 #include <list>
 #include <optional>
 #include <vector>
+
+#include <tau/tun/packet.hpp>
+#include <tau/tun/stack.hpp>
 
 namespace tau::tun::detail
 {
@@ -28,8 +28,8 @@ public:
     void expire(time_point now);
     [[nodiscard]] std::optional<time_point> next_deadline() const;
 
-    std::uint64_t dropped = 0;    ///< Fragments discarded (limits, overlap, timeout).
-    std::uint64_t completed = 0;  ///< Datagrams reassembled.
+    std::uint64_t dropped = 0;   ///< Fragments discarded (limits, overlap, timeout).
+    std::uint64_t completed = 0; ///< Datagrams reassembled.
 
 private:
     struct piece
@@ -37,6 +37,7 @@ private:
         std::uint32_t offset;
         std::vector<std::byte> data;
     };
+
     struct datagram
     {
         ip_version version;

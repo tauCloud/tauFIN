@@ -1,12 +1,11 @@
-#include <doctest/doctest.h>
-
 #include "gso.hpp"
-
-#include <tau/tun/packet.hpp>
 
 #include <algorithm>
 #include <array>
 #include <random>
+
+#include <doctest/doctest.h>
+#include <tau/tun/packet.hpp>
 
 using namespace tau::tun;
 using detail::vnet_header;
@@ -51,8 +50,8 @@ std::size_t transport_offset(const std::vector<std::byte>& packet)
 void make_partial(std::vector<std::byte>& packet, const endpoint& from, const endpoint& to)
 {
     const std::size_t tcp = transport_offset(packet);
-    const auto sum = pseudo_header_sum(from.address, to.address, ip_protocol::tcp,
-                                       static_cast<std::uint32_t>(packet.size() - tcp));
+    const auto sum =
+        pseudo_header_sum(from.address, to.address, ip_protocol::tcp, static_cast<std::uint32_t>(packet.size() - tcp));
     const auto value = static_cast<std::uint16_t>(~checksum_fold(sum));
     packet[tcp + 16] = static_cast<std::byte>(value >> 8);
     packet[tcp + 17] = static_cast<std::byte>(value);
@@ -85,8 +84,13 @@ TEST_CASE("GSO split: a TSO packet becomes valid MSS-sized segments")
     {
         const auto payload = random_bytes(10'000, 1);
         std::vector<std::byte> big;
-        build_tcp(big, from, to, data_header(5000, tcp_flag::ack | tcp_flag::psh | tcp_flag::fin | tcp_flag::cwr),
-                  payload);
+        build_tcp(
+            big,
+            from,
+            to,
+            data_header(5000, tcp_flag::ack | tcp_flag::psh | tcp_flag::fin | tcp_flag::cwr),
+            payload
+        );
         make_partial(big, from, to);
         vnet_header header;
         header.flags = vnet_header::needs_csum;
@@ -115,7 +119,8 @@ TEST_CASE("GSO split: a TSO packet becomes valid MSS-sized segments")
             joined.insert(joined.end(), seg->payload.begin(), seg->payload.end());
             if (ip->version == ip_version::v4)
             {
-                const auto id = std::to_integer<unsigned>(segments[i][4]) << 8 | std::to_integer<unsigned>(segments[i][5]);
+                const auto id =
+                    std::to_integer<unsigned>(segments[i][4]) << 8 | std::to_integer<unsigned>(segments[i][5]);
                 CHECK(id == i); // build_tcp sends identification 0
             }
         }
@@ -211,13 +216,18 @@ TEST_CASE("GSO coalesce: a train of segments merges and splits back unchanged")
 TEST_CASE("GSO coalesce stops where segments differ")
 {
     std::vector<std::vector<std::byte>> packets;
-    const auto add = [&](const endpoint& from, std::uint32_t seq, std::size_t size, std::uint8_t flags = tcp_flag::ack,
-                         std::uint32_t ack = 777) {
+    const auto add = [&](const endpoint& from,
+                         std::uint32_t seq,
+                         std::size_t size,
+                         std::uint8_t flags = tcp_flag::ack,
+                         std::uint32_t ack = 777)
+    {
         auto header = data_header(seq, flags);
         header.ack = ack;
         build_tcp(packets.emplace_back(), from, to4, header, random_bytes(size, seq));
     };
-    const auto count = [&] {
+    const auto count = [&]
+    {
         std::vector<std::span<const std::byte>> views(packets.begin(), packets.end());
         std::vector<std::byte> out;
         return detail::gso_coalesce(views, out);
@@ -315,10 +325,10 @@ TEST_CASE("UDP GSO: datagrams merge, and split back unchanged")
 TEST_CASE("UDP GSO coalesce stops at another flow, a larger datagram or the segment limit")
 {
     std::vector<std::vector<std::byte>> packets;
-    const auto add = [&](const endpoint& from, std::size_t size) {
-        build_udp(packets.emplace_back(), from, to4, random_bytes(size, static_cast<std::uint32_t>(packets.size())));
-    };
-    const auto count = [&] {
+    const auto add = [&](const endpoint& from, std::size_t size)
+    { build_udp(packets.emplace_back(), from, to4, random_bytes(size, static_cast<std::uint32_t>(packets.size()))); };
+    const auto count = [&]
+    {
         std::vector<std::span<const std::byte>> views(packets.begin(), packets.end());
         std::vector<std::byte> out;
         return detail::gso_coalesce(views, out);

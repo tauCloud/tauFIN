@@ -4,12 +4,12 @@
 //   tau_tun_bench [MiB=512] [MTU=1500] [idle connections=0]
 //
 // Idle connections sit next to the transfer, as on a busy node, to show what timers cost per connection.
-#include <tau/tun/stack.hpp>
-
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
+
+#include <tau/tun/stack.hpp>
 
 using namespace tau::tun;
 
@@ -32,8 +32,10 @@ int main(int argc, char** argv)
     const std::size_t idle = argc > 3 ? std::strtoull(argv[3], nullptr, 10) : 0;
     for (std::size_t i = 0; i < idle; ++i)
     {
-        const endpoint from{ip_address::v4(10, 1, static_cast<std::uint8_t>(i >> 8), static_cast<std::uint8_t>(i)),
-                            static_cast<std::uint16_t>(30000 + i % 1000)};
+        const endpoint from{
+            ip_address::v4(10, 1, static_cast<std::uint8_t>(i >> 8), static_cast<std::uint8_t>(i)),
+            static_cast<std::uint16_t>(30000 + i % 1000)
+        };
         (void)a.tcp_connect(from, server, now);
     }
     for (bool moved = true; moved;) // complete the idle handshakes
@@ -109,7 +111,14 @@ int main(int argc, char** argv)
         b.advance(now);
     }
     const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-    std::printf("%zu MiB in %.2f s: %.0f MiB/s, %.0f Mbit/s, %zu data packets (%.0f kpps), %zu idle connections\n",
-                megabytes, seconds, megabytes / seconds, megabytes * 8.388608 / seconds, packets,
-                packets / seconds / 1000, idle);
+    std::printf(
+        "%zu MiB in %.2f s: %.0f MiB/s, %.0f Mbit/s, %zu data packets (%.0f kpps), %zu idle connections\n",
+        megabytes,
+        seconds,
+        megabytes / seconds,
+        megabytes * 8.388608 / seconds,
+        packets,
+        packets / seconds / 1000,
+        idle
+    );
 }

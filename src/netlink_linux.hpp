@@ -4,20 +4,20 @@
 #if defined(__linux__) && !defined(__ANDROID__)
 
 // <net/if.h> before the kernel headers so glibc's libc-compat suppresses duplicate definitions.
-#include <net/if.h>
-
 #include <cerrno>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <functional>
+#include <system_error>
+#include <vector>
+
 #include <linux/netlink.h>
 #include <linux/rtnetlink.h>
+#include <net/if.h>
 #include <sys/socket.h>
 #include <sys/time.h>
-#include <system_error>
 #include <unistd.h>
-#include <vector>
 
 namespace tau::tun::detail
 {
@@ -33,14 +33,15 @@ public:
             local.nl_family = AF_NETLINK;
             // The kernel answers at once; the timeout only turns a request that is never answered into an error.
             timeval timeout{5, 0};
-            if (::bind(fd_, reinterpret_cast<sockaddr*>(&local), sizeof(local)) < 0 ||
-                ::setsockopt(fd_, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) < 0)
+            if (::bind(fd_, reinterpret_cast<sockaddr*>(&local), sizeof(local)) < 0
+                || ::setsockopt(fd_, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) < 0)
             {
                 ::close(fd_);
                 fd_ = -1;
             }
         }
     }
+
     ~netlink()
     {
         if (fd_ >= 0)
@@ -48,10 +49,14 @@ public:
             ::close(fd_);
         }
     }
+
     netlink(const netlink&) = delete;
     netlink& operator=(const netlink&) = delete;
 
-    [[nodiscard]] bool valid() const noexcept { return fd_ >= 0; }
+    [[nodiscard]] bool valid() const noexcept
+    {
+        return fd_ >= 0;
+    }
 
     /// A request under construction: header, fixed body, attributes.
     struct message
@@ -79,7 +84,10 @@ public:
             std::memcpy(bytes.data() + offset + RTA_LENGTH(0), data, size);
         }
 
-        void attribute_u32(std::uint16_t type, std::uint32_t value) { attribute(type, &value, sizeof(value)); }
+        void attribute_u32(std::uint16_t type, std::uint32_t value)
+        {
+            attribute(type, &value, sizeof(value));
+        }
     };
 
     /// Send a request and wait for its acknowledgement.
@@ -110,8 +118,15 @@ private:
         header->nlmsg_seq = ++sequence_;
         sockaddr_nl kernel{};
         kernel.nl_family = AF_NETLINK;
-        if (::sendto(fd_, request.bytes.data(), request.bytes.size(), 0, reinterpret_cast<sockaddr*>(&kernel),
-                     sizeof(kernel)) < 0)
+        if (::sendto(
+                fd_,
+                request.bytes.data(),
+                request.bytes.size(),
+                0,
+                reinterpret_cast<sockaddr*>(&kernel),
+                sizeof(kernel)
+            )
+            < 0)
         {
             return os_error();
         }

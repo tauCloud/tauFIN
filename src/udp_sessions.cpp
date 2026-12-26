@@ -43,14 +43,19 @@ std::optional<connection_id> udp_sessions::oldest() const
     return best;
 }
 
-connection_id udp_sessions::on_outbound(const endpoint& device, const endpoint& remote, time_point now,
-                                        connection_id new_id, std::vector<closed>& evicted)
+connection_id udp_sessions::on_outbound(
+    const endpoint& device,
+    const endpoint& remote,
+    time_point now,
+    connection_id new_id,
+    std::vector<closed>& evicted
+)
 {
     if (auto found = by_device_.find(device); found != by_device_.end())
     {
         auto& s = sessions_.at(found->second);
-        if (config_.filtering != udp_filtering::endpoint_independent &&
-            std::ranges::find(s.remotes, remote) == s.remotes.end())
+        if (config_.filtering != udp_filtering::endpoint_independent
+            && std::ranges::find(s.remotes, remote) == s.remotes.end())
         {
             if (s.remotes.size() >= std::max<std::size_t>(config_.max_remotes, 1))
             {
@@ -89,14 +94,14 @@ udp_sessions::verdict udp_sessions::on_inbound(const endpoint& remote, const end
     bool allowed = true;
     switch (config_.filtering)
     {
-    case udp_filtering::endpoint_independent:
-        break;
-    case udp_filtering::address_dependent:
-        allowed = std::ranges::any_of(s.remotes, [&](const endpoint& e) { return e.address == remote.address; });
-        break;
-    case udp_filtering::address_and_port_dependent:
-        allowed = std::ranges::find(s.remotes, remote) != s.remotes.end();
-        break;
+        case udp_filtering::endpoint_independent:
+            break;
+        case udp_filtering::address_dependent:
+            allowed = std::ranges::any_of(s.remotes, [&](const endpoint& e) { return e.address == remote.address; });
+            break;
+        case udp_filtering::address_and_port_dependent:
+            allowed = std::ranges::find(s.remotes, remote) != s.remotes.end();
+            break;
     }
     if (!allowed)
     {

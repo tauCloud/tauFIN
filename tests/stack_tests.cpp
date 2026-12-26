@@ -1,8 +1,3 @@
-#include <doctest/doctest.h>
-
-#include <tau/tun/packet.hpp>
-#include <tau/tun/stack.hpp>
-
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -12,6 +7,10 @@
 #include <string_view>
 #include <unordered_map>
 #include <vector>
+
+#include <doctest/doctest.h>
+#include <tau/tun/packet.hpp>
+#include <tau/tun/stack.hpp>
 
 using namespace tau::tun;
 using namespace std::chrono_literals;
@@ -41,16 +40,26 @@ std::string describe(const std::vector<std::byte>& packet)
         return "bad tcp";
     }
     std::string flags;
-    for (auto [bit, name] : {std::pair{tcp_flag::syn, 'S'}, {tcp_flag::ack, '.'}, {tcp_flag::fin, 'F'},
-                             {tcp_flag::rst, 'R'}, {tcp_flag::psh, 'P'}})
+    for (auto [bit, name] :
+         {std::pair{tcp_flag::syn, 'S'},
+          {tcp_flag::ack, '.'},
+          {tcp_flag::fin, 'F'},
+          {tcp_flag::rst, 'R'},
+          {tcp_flag::psh, 'P'}})
     {
         if (seg->has(bit))
         {
             flags += name;
         }
     }
-    return std::format("{:<4} seq={} ack={} len={} win={}", flags, seg->seq, seg->ack, seg->payload.size(),
-                       seg->window);
+    return std::format(
+        "{:<4} seq={} ack={} len={} win={}",
+        flags,
+        seg->seq,
+        seg->ack,
+        seg->payload.size(),
+        seg->window
+    );
 }
 
 // Two stacks joined by a simulated link. Stack A plays the device's kernel (active opener); stack B is the
@@ -63,6 +72,7 @@ struct network
         std::vector<stack_event> events;
         std::function<void(const stack_event&)> on_event;
     };
+
     struct in_flight
     {
         time_point at;
@@ -110,11 +120,15 @@ struct network
         {
             if (tracing())
             {
-                std::fprintf(stderr, "%8lld %s %s\n",
-                             static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
-                                                        now.time_since_epoch())
-                                                        .count()),
-                             to_b ? "A->B" : "B->A", describe(*packet).c_str());
+                std::fprintf(
+                    stderr,
+                    "%8lld %s %s\n",
+                    static_cast<long long>(
+                        std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count()
+                    ),
+                    to_b ? "A->B" : "B->A",
+                    describe(*packet).c_str()
+                );
             }
             if (filter && !filter(to_b, *packet))
             {
@@ -144,8 +158,10 @@ struct network
                     ++queue_drops;
                     continue;
                 }
-                busy = start + std::chrono::duration_cast<std::chrono::nanoseconds>(
-                                   std::chrono::duration<double>(static_cast<double>(packet->size()) / bandwidth));
+                busy = start
+                       + std::chrono::duration_cast<std::chrono::nanoseconds>(
+                           std::chrono::duration<double>(static_cast<double>(packet->size()) / bandwidth)
+                       );
                 leaves = busy;
             }
             wire.push_back({leaves + delay, sequence++, to_b, std::move(*packet)});
@@ -154,8 +170,13 @@ struct network
         {
             if (tracing())
             {
-                std::fprintf(stderr, "         %s event %d conn %llu\n", to_b ? "A" : "B", static_cast<int>(event->type),
-                             static_cast<unsigned long long>(event->connection));
+                std::fprintf(
+                    stderr,
+                    "         %s event %d conn %llu\n",
+                    to_b ? "A" : "B",
+                    static_cast<int>(event->type),
+                    static_cast<unsigned long long>(event->connection)
+                );
             }
             from.events.push_back(*event);
             if (from.on_event)
@@ -200,9 +221,10 @@ struct network
             return false;
         }
         now = std::max(now, *next);
-        std::ranges::sort(wire, [](const in_flight& x, const in_flight& y) {
-            return x.at != y.at ? x.at < y.at : x.order < y.order;
-        });
+        std::ranges::sort(
+            wire,
+            [](const in_flight& x, const in_flight& y) { return x.at != y.at ? x.at < y.at : x.order < y.order; }
+        );
         std::vector<in_flight> due;
         while (!wire.empty() && wire.front().at <= now)
         {
@@ -345,55 +367,63 @@ struct transfer_result
 };
 
 // Full-duplex transfer: A sends `from_a`, B sends `from_b`, both shut down when done.
-transfer_result transfer(network& net, const endpoint& local, const endpoint& remote, std::vector<std::byte> from_a,
-                         std::vector<std::byte> from_b, std::chrono::milliseconds budget = 120s)
+transfer_result transfer(
+    network& net,
+    const endpoint& local,
+    const endpoint& remote,
+    std::vector<std::byte> from_a,
+    std::vector<std::byte> from_b,
+    std::chrono::milliseconds budget = 120s
+)
 {
     transfer_result result;
     sender send_a{std::move(from_a)};
     sender send_b{std::move(from_b)};
     connection_id b_id = 0;
 
-    net.b.on_event = [&](const stack_event& e) {
+    net.b.on_event = [&](const stack_event& e)
+    {
         switch (e.type)
         {
-        case stack_event::kind::tcp_incoming:
-            b_id = e.connection;
-            net.b.net.tcp_accept(e.connection, net.now);
-            break;
-        case stack_event::kind::tcp_established:
-        case stack_event::kind::tcp_writable:
-            send_b.pump(net.b.net, b_id, net.now);
-            break;
-        case stack_event::kind::tcp_readable:
-            drain(net.b.net, b_id, result.at_b, net.now);
-            break;
-        case stack_event::kind::tcp_closed:
-            result.b_closed = true;
-            result.b_reason = e.reason;
-            break;
-        default:
-            break;
+            case stack_event::kind::tcp_incoming:
+                b_id = e.connection;
+                net.b.net.tcp_accept(e.connection, net.now);
+                break;
+            case stack_event::kind::tcp_established:
+            case stack_event::kind::tcp_writable:
+                send_b.pump(net.b.net, b_id, net.now);
+                break;
+            case stack_event::kind::tcp_readable:
+                drain(net.b.net, b_id, result.at_b, net.now);
+                break;
+            case stack_event::kind::tcp_closed:
+                result.b_closed = true;
+                result.b_reason = e.reason;
+                break;
+            default:
+                break;
         }
     };
     auto connected = net.a.net.tcp_connect(remote, local, net.now);
     REQUIRE(connected);
     const auto a_id = *connected;
-    net.a.on_event = [&](const stack_event& e) {
+    net.a.on_event = [&](const stack_event& e)
+    {
         switch (e.type)
         {
-        case stack_event::kind::tcp_established:
-        case stack_event::kind::tcp_writable:
-            send_a.pump(net.a.net, a_id, net.now);
-            break;
-        case stack_event::kind::tcp_readable:
-            drain(net.a.net, a_id, result.at_a, net.now);
-            break;
-        case stack_event::kind::tcp_closed:
-            result.a_closed = true;
-            result.a_reason = e.reason;
-            break;
-        default:
-            break;
+            case stack_event::kind::tcp_established:
+            case stack_event::kind::tcp_writable:
+                send_a.pump(net.a.net, a_id, net.now);
+                break;
+            case stack_event::kind::tcp_readable:
+                drain(net.a.net, a_id, result.at_a, net.now);
+                break;
+            case stack_event::kind::tcp_closed:
+                result.a_closed = true;
+                result.a_reason = e.reason;
+                break;
+            default:
+                break;
         }
     };
     net.run_until([&] { return result.a_closed && result.b_closed; }, budget);
@@ -405,8 +435,7 @@ TEST_CASE("handshake, echo and graceful close")
 {
     network net({}, {});
     // A connects to `server` from `client`: A's local is the client, its remote is the server.
-    auto result = transfer(net, server, client, to_vector("ping"),
-                           to_vector("pong!"));
+    auto result = transfer(net, server, client, to_vector("ping"), to_vector("pong!"));
     CHECK(result.a_closed);
     CHECK(result.b_closed);
     CHECK(result.a_reason == close_reason::normal);
@@ -476,7 +505,8 @@ TEST_CASE("a receiver that stops reading closes the window without timing out")
     connection_id b_id = 0;
     bool b_reading = false;
     std::vector<std::byte> received;
-    net.b.on_event = [&](const stack_event& e) {
+    net.b.on_event = [&](const stack_event& e)
+    {
         if (e.type == stack_event::kind::tcp_incoming)
         {
             b_id = e.connection;
@@ -490,7 +520,8 @@ TEST_CASE("a receiver that stops reading closes the window without timing out")
     auto a_id = *net.a.net.tcp_connect(client, server, net.now);
     sender send{pattern(200'000, 9)};
     bool a_closed = false;
-    net.a.on_event = [&](const stack_event& e) {
+    net.a.on_event = [&](const stack_event& e)
+    {
         if (e.type == stack_event::kind::tcp_established || e.type == stack_event::kind::tcp_writable)
         {
             send.pump(net.a.net, a_id, net.now);
@@ -529,7 +560,8 @@ TEST_CASE("a receiver that stops reading closes the window without timing out")
 TEST_CASE("rejecting a SYN refuses the connection")
 {
     network net({}, {});
-    net.b.on_event = [&](const stack_event& e) {
+    net.b.on_event = [&](const stack_event& e)
+    {
         if (e.type == stack_event::kind::tcp_incoming)
         {
             net.b.net.tcp_reject(e.connection);
@@ -550,10 +582,13 @@ TEST_CASE("auto_accept completes the handshake without the application")
     config.tcp.auto_accept = true;
     network net({}, config);
     (void)net.a.net.tcp_connect(client, server, net.now);
-    net.run_until([&] {
-        return has_event(net.a, stack_event::kind::tcp_established) &&
-               has_event(net.b, stack_event::kind::tcp_established);
-    });
+    net.run_until(
+        [&]
+        {
+            return has_event(net.a, stack_event::kind::tcp_established)
+                   && has_event(net.b, stack_event::kind::tcp_established);
+        }
+    );
     CHECK(has_event(net.b, stack_event::kind::tcp_incoming));
     CHECK(has_event(net.b, stack_event::kind::tcp_established));
 }
@@ -583,7 +618,8 @@ TEST_CASE("a dead peer is detected by retransmission timeout")
     fast.tcp.max_retransmissions = 4;
     network net(fast, fast);
     connection_id b_id = 0;
-    net.b.on_event = [&](const stack_event& e) {
+    net.b.on_event = [&](const stack_event& e)
+    {
         if (e.type == stack_event::kind::tcp_incoming)
         {
             b_id = e.connection;
@@ -612,7 +648,8 @@ TEST_CASE("closing a handle with unread data resets the peer")
 {
     network net({}, {});
     connection_id b_id = 0;
-    net.b.on_event = [&](const stack_event& e) {
+    net.b.on_event = [&](const stack_event& e)
+    {
         if (e.type == stack_event::kind::tcp_incoming)
         {
             b_id = e.connection;
@@ -635,8 +672,7 @@ TEST_CASE("segments for unknown flows are answered with RST")
 {
     stack net(seeded_config());
     std::vector<std::byte> packet;
-    build_tcp(packet, client, server, header_of(100, 5000, tcp_flag::ack, 1000),
-              bytes_of("x"));
+    build_tcp(packet, client, server, header_of(100, 5000, tcp_flag::ack, 1000), bytes_of("x"));
     net.input(packet, {});
     auto reply = net.pop_output();
     REQUIRE(reply);
@@ -723,12 +759,19 @@ TEST_CASE("randomized links: many seeds, loss and reordering rates")
         double reorder;
         std::chrono::microseconds latency;
     };
+
     const profile profiles[] = {
-        {0.0, 0.0, 200us}, {0.01, 0.0, 1ms}, {0.05, 0.1, 2ms}, {0.10, 0.2, 5ms}, {0.0, 0.3, 1ms}, {0.2, 0.0, 1ms},
+        {0.0, 0.0, 200us},
+        {0.01, 0.0, 1ms},
+        {0.05, 0.1, 2ms},
+        {0.10, 0.2, 5ms},
+        {0.0, 0.3, 1ms},
+        {0.2, 0.0, 1ms},
     };
     const char* only = std::getenv("TAU_TUN_PROFILE"); // "seed:index" to run one combination
     // TAU_TUN_SEEDS widens the sweep for soak runs (default 8).
-    const std::uint64_t seeds = std::getenv("TAU_TUN_SEEDS") ? std::strtoull(std::getenv("TAU_TUN_SEEDS"), nullptr, 10) : 8;
+    const std::uint64_t seeds =
+        std::getenv("TAU_TUN_SEEDS") ? std::strtoull(std::getenv("TAU_TUN_SEEDS"), nullptr, 10) : 8;
     for (std::uint64_t seed = 1; seed <= seeds; ++seed)
     {
         for (std::size_t index = 0; index < std::size(profiles); ++index)
@@ -777,15 +820,26 @@ TEST_CASE("randomized links: many seeds, loss and reordering rates")
 
 namespace
 {
-std::vector<std::vector<std::byte>> udp_fragments(const endpoint& from, const endpoint& to,
-                                                  const std::vector<std::byte>& payload, std::uint32_t id,
-                                                  std::uint16_t mtu)
+std::vector<std::vector<std::byte>> udp_fragments(
+    const endpoint& from,
+    const endpoint& to,
+    const std::vector<std::byte>& payload,
+    std::uint32_t id,
+    std::uint16_t mtu
+)
 {
     std::vector<std::byte> whole;
     build_udp(whole, from, to, payload);
     std::vector<std::vector<std::byte>> fragments;
-    build_fragments(fragments, from.address, to.address, ip_protocol::udp,
-                    std::span<const std::byte>(whole).subspan(ip_header_size(from.address.version)), id, mtu);
+    build_fragments(
+        fragments,
+        from.address,
+        to.address,
+        ip_protocol::udp,
+        std::span<const std::byte>(whole).subspan(ip_header_size(from.address.version)),
+        id,
+        mtu
+    );
     return fragments;
 }
 } // namespace
@@ -995,12 +1049,14 @@ TEST_CASE("UDP filtering: full cone, address restricted, port restricted")
     const endpoint peer1{*ip_address::parse("203.0.113.1"), 3478};
     const endpoint peer1_other_port{peer1.address, 3479};
     const endpoint peer2{*ip_address::parse("203.0.113.2"), 3478};
+
     struct expectation
     {
         udp_filtering filtering;
         bool other_port;
         bool other_address;
     };
+
     for (const auto& [filtering, other_port, other_address] :
          {expectation{udp_filtering::endpoint_independent, true, true},
           expectation{udp_filtering::address_dependent, true, false},
@@ -1065,13 +1121,15 @@ TEST_CASE("tcp_reject with a reason answers the SYN with an ICMP error the other
     network net({}, {});
     bool closed = false;
     close_reason reason = close_reason::normal;
-    net.b.on_event = [&](const stack_event& e) {
+    net.b.on_event = [&](const stack_event& e)
+    {
         if (e.type == stack_event::kind::tcp_incoming)
         {
             net.b.net.tcp_reject(e.connection, unreachable_reason::host);
         }
     };
-    net.a.on_event = [&](const stack_event& e) {
+    net.a.on_event = [&](const stack_event& e)
+    {
         if (e.type == stack_event::kind::tcp_closed)
         {
             closed = true;
@@ -1133,14 +1191,15 @@ TEST_CASE("an out-of-order arrival is answered with a SACK block naming it first
     CHECK(synack_tcp->options.timestamps->second == 100u); // echoes our TSval
     const std::uint32_t their_iss = synack_tcp->seq;
 
-    auto segment = [&](std::uint32_t seq, std::size_t size) {
+    auto segment = [&](std::uint32_t seq, std::size_t size)
+    {
         tcp_header h = header_of(seq, their_iss + 1, tcp_flag::ack, 65535);
         h.timestamps = std::pair{101u, synack_tcp->options.timestamps->first};
         std::vector<std::byte> data(size, std::byte{1});
         build_tcp(packet, peer, server, h, data);
         net.input(packet, {});
     };
-    segment(1001, 0);      // handshake ACK
+    segment(1001, 0);          // handshake ACK
     segment(1001 + 2000, 500); // hole at 1001..3001
     segment(1001 + 4000, 500); // second hole
     std::vector<std::byte> keep;
@@ -1203,9 +1262,13 @@ TEST_CASE("CUBIC refills a long path faster than NewReno after losses")
         REQUIRE((result.at_b == data));
         elapsed[cubic] = net.now - start;
     }
-    MESSAGE("16 MB over 100 ms RTT, 1% loss: NewReno ",
-            std::chrono::duration_cast<std::chrono::milliseconds>(elapsed[0]).count(), " ms, CUBIC ",
-            std::chrono::duration_cast<std::chrono::milliseconds>(elapsed[1]).count(), " ms");
+    MESSAGE(
+        "16 MB over 100 ms RTT, 1% loss: NewReno ",
+        std::chrono::duration_cast<std::chrono::milliseconds>(elapsed[0]).count(),
+        " ms, CUBIC ",
+        std::chrono::duration_cast<std::chrono::milliseconds>(elapsed[1]).count(),
+        " ms"
+    );
     CHECK(elapsed[1] < elapsed[0]);
 }
 
@@ -1234,8 +1297,16 @@ TEST_CASE("HyStart++ leaves slow start before the bottleneck queue overflows")
         drops[with_hystart] = net.queue_drops;
         retransmissions[with_hystart] = net.a.net.statistics().tcp_retransmissions;
     }
-    MESSAGE("queue drops without HyStart++ ", drops[0], ", with ", drops[1], "; retransmissions ",
-            retransmissions[0], " / ", retransmissions[1]);
+    MESSAGE(
+        "queue drops without HyStart++ ",
+        drops[0],
+        ", with ",
+        drops[1],
+        "; retransmissions ",
+        retransmissions[0],
+        " / ",
+        retransmissions[1]
+    );
     CHECK(drops[1] * 3 < drops[0] * 2);
     CHECK(retransmissions[1] < retransmissions[0]);
 }
@@ -1252,7 +1323,8 @@ TEST_CASE("a delay spike causes a spurious timeout that is undone")
         config.tcp.timestamps = timestamps == 1;
         network net(config, config);
         net.latency = 5ms;
-        net.extra_delay = [&](bool to_b) {
+        net.extra_delay = [&](bool to_b)
+        {
             const auto t = net.now.time_since_epoch();
             (void)to_b;
             return t >= 150ms && t < 750ms ? std::chrono::duration_cast<std::chrono::microseconds>(750ms - t) : 0us;
@@ -1331,8 +1403,12 @@ struct manual_peer
         return result;
     }
 
-    void send(std::uint32_t tsval, std::uint8_t flags, std::span<const std::byte> data,
-              std::optional<std::uint32_t> seq = std::nullopt)
+    void send(
+        std::uint32_t tsval,
+        std::uint8_t flags,
+        std::span<const std::byte> data,
+        std::optional<std::uint32_t> seq = std::nullopt
+    )
     {
         tcp_header h = header_of(seq.value_or(next_seq), their_iss + 1, flags, 65535);
         h.timestamps = std::pair{tsval, their_tsval};
@@ -1348,8 +1424,13 @@ struct manual_peer
 };
 
 // ICMP error from `router` about `invoking` (a packet the stack sent): RFC 792 / 4443 layout.
-std::vector<std::byte> icmp_error(const ip_address& router, const std::vector<std::byte>& invoking, std::uint8_t type,
-                                  std::uint8_t code, std::uint32_t mtu = 0)
+std::vector<std::byte> icmp_error(
+    const ip_address& router,
+    const std::vector<std::byte>& invoking,
+    std::uint8_t type,
+    std::uint8_t code,
+    std::uint32_t mtu = 0
+)
 {
     const auto ip = parse_ip(invoking);
     REQUIRE(ip);
@@ -1360,8 +1441,12 @@ std::vector<std::byte> icmp_error(const ip_address& router, const std::vector<st
     }
     else
     {
-        body = {static_cast<std::byte>(mtu >> 24), static_cast<std::byte>(mtu >> 16), static_cast<std::byte>(mtu >> 8),
-                static_cast<std::byte>(mtu)};
+        body = {
+            static_cast<std::byte>(mtu >> 24),
+            static_cast<std::byte>(mtu >> 16),
+            static_cast<std::byte>(mtu >> 8),
+            static_cast<std::byte>(mtu)
+        };
     }
     const std::size_t quote = std::min<std::size_t>(invoking.size(), ip->version == ip_version::v4 ? 548 : 1232);
     body.insert(body.end(), invoking.begin(), invoking.begin() + static_cast<std::ptrdiff_t>(quote));
@@ -1443,7 +1528,8 @@ TEST_CASE("keepalive probes an idle peer and resets a dead one")
     config.tcp.keepalive_interval = 1s;
     config.tcp.keepalive_probes = 3;
     network net({}, config);
-    net.b.on_event = [&](const stack_event& e) {
+    net.b.on_event = [&](const stack_event& e)
+    {
         if (e.type == stack_event::kind::tcp_incoming)
         {
             net.b.net.tcp_accept(e.connection, net.now);
@@ -1477,14 +1563,19 @@ TEST_CASE("ICMP packet-too-big shrinks the segment size and the transfer complet
         const auto router = *ip_address::parse(v6 ? "fd00::1" : "10.0.0.1");
         std::size_t too_big = 0;
         // A router on the B -> A path with a smaller MTU: it drops what does not fit and says so.
-        net.filter = [&](bool to_b, const std::vector<std::byte>& packet) {
+        net.filter = [&](bool to_b, const std::vector<std::byte>& packet)
+        {
             if (to_b || packet.size() <= path_mtu)
             {
                 return true;
             }
             ++too_big;
-            net.wire.push_back({net.now + net.latency, net.sequence++, true,
-                                icmp_error(router, packet, v6 ? 2 : 3, v6 ? 0 : 4, static_cast<std::uint32_t>(path_mtu))});
+            net.wire.push_back(
+                {net.now + net.latency,
+                 net.sequence++,
+                 true,
+                 icmp_error(router, packet, v6 ? 2 : 3, v6 ? 0 : 4, static_cast<std::uint32_t>(path_mtu))}
+            );
             return false;
         };
         auto data = pattern(300'000, 5);
@@ -1534,7 +1625,8 @@ TEST_CASE("hundreds of concurrent connections over a lossy link")
     std::unordered_map<connection_id, std::vector<std::byte>> at_b;
     std::unordered_map<connection_id, std::size_t> sent;
     int a_closed = 0;
-    net.b.on_event = [&](const stack_event& e) {
+    net.b.on_event = [&](const stack_event& e)
+    {
         if (e.type == stack_event::kind::tcp_readable)
         {
             drain(net.b.net, e.connection, at_b[e.connection], net.now);
@@ -1544,7 +1636,8 @@ TEST_CASE("hundreds of concurrent connections over a lossy link")
             }
         }
     };
-    net.a.on_event = [&](const stack_event& e) {
+    net.a.on_event = [&](const stack_event& e)
+    {
         if (e.type == stack_event::kind::tcp_established)
         {
             sent[e.connection] = net.a.net.tcp_send(e.connection, message, net.now);
@@ -1602,8 +1695,15 @@ TEST_CASE("flow_shard keeps every packet of a flow on one stack")
         const auto udp = flow_shard(packet, shards);
         CHECK(udp == flow_shard(ip_protocol::udp, device, server, shards));
         std::vector<std::vector<std::byte>> fragments;
-        build_fragments(fragments, device.address, server.address, ip_protocol::udp,
-                        std::span<const std::byte>(packet).subspan(20), port, 1500);
+        build_fragments(
+            fragments,
+            device.address,
+            server.address,
+            ip_protocol::udp,
+            std::span<const std::byte>(packet).subspan(20),
+            port,
+            1500
+        );
         for (const auto& fragment : fragments)
         {
             CHECK(flow_shard(fragment, shards) == udp);

@@ -55,6 +55,10 @@ inline constexpr std::size_t max_udp_segments = 64;
 ///   the last.
 /// - UDP (only with `udp`, which needs kernel USO support): consecutive datagrams of one flow with identical IP
 ///   headers apart from lengths and identification, the same size except a shorter last one.
-std::size_t gso_coalesce(std::span<const std::span<const std::byte>> packets, std::vector<std::byte>& out,
-                         std::size_t max_size = 65535, bool udp = true);
+std::size_t gso_coalesce(
+    std::span<const std::span<const std::byte>> packets,
+    std::vector<std::byte>& out,
+    std::size_t max_size = 65535,
+    bool udp = true
+);
 } // namespace tau::tun::detail

@@ -11,13 +11,14 @@
 
 #include "device_impl.hpp"
 
-#include <winsock2.h>
-#include <ws2ipdef.h>
-#include <windows.h>
-#include <iphlpapi.h>
-#include <netioapi.h>
-
 #include <string>
+
+#include <winsock2.h>
+#include <iphlpapi.h>
+#include <windows.h>
+
+#include <netioapi.h>
+#include <ws2ipdef.h>
 
 namespace tau::tun::detail
 {
@@ -38,6 +39,7 @@ struct interface_dns_settings
     ULONG QueryAdapterName;
     PWSTR ProfileNameServer;
 };
+
 constexpr ULONG settings_version1 = 1;
 constexpr ULONG64 setting_ipv6 = 0x1;
 constexpr ULONG64 setting_nameserver = 0x2;
@@ -102,8 +104,17 @@ std::error_code add_rule(const std::wstring& key_name, const std::wstring& names
 {
     HKEY key = nullptr;
     const std::wstring path = std::wstring(nrpt_root) + L"\\" + key_name;
-    LSTATUS status = ::RegCreateKeyExW(HKEY_LOCAL_MACHINE, path.c_str(), 0, nullptr, REG_OPTION_VOLATILE,
-                                       KEY_WRITE, nullptr, &key, nullptr);
+    LSTATUS status = ::RegCreateKeyExW(
+        HKEY_LOCAL_MACHINE,
+        path.c_str(),
+        0,
+        nullptr,
+        REG_OPTION_VOLATILE,
+        KEY_WRITE,
+        nullptr,
+        &key,
+        nullptr
+    );
     if (status != ERROR_SUCCESS)
     {
         return win32_error(status);
@@ -114,29 +125,51 @@ std::error_code add_rule(const std::wstring& key_name, const std::wstring& names
     names.push_back(L'\0'); // REG_MULTI_SZ: one string, then the list terminator
     names.push_back(L'\0');
     const std::wstring empty;
-    const auto bytes = [](const std::wstring& text) {
-        return static_cast<DWORD>((text.size() + 1) * sizeof(wchar_t));
-    };
+    const auto bytes = [](const std::wstring& text) { return static_cast<DWORD>((text.size() + 1) * sizeof(wchar_t)); };
     status = ::RegSetValueExW(key, L"Version", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&version), sizeof(version));
     if (status == ERROR_SUCCESS)
     {
-        status = ::RegSetValueExW(key, L"Name", 0, REG_MULTI_SZ, reinterpret_cast<const BYTE*>(names.data()),
-                                  static_cast<DWORD>(names.size() * sizeof(wchar_t)));
+        status = ::RegSetValueExW(
+            key,
+            L"Name",
+            0,
+            REG_MULTI_SZ,
+            reinterpret_cast<const BYTE*>(names.data()),
+            static_cast<DWORD>(names.size() * sizeof(wchar_t))
+        );
     }
     if (status == ERROR_SUCCESS)
     {
-        status = ::RegSetValueExW(key, L"GenericDNSServers", 0, REG_SZ, reinterpret_cast<const BYTE*>(servers.c_str()),
-                                  bytes(servers));
+        status = ::RegSetValueExW(
+            key,
+            L"GenericDNSServers",
+            0,
+            REG_SZ,
+            reinterpret_cast<const BYTE*>(servers.c_str()),
+            bytes(servers)
+        );
     }
     if (status == ERROR_SUCCESS)
     {
-        status = ::RegSetValueExW(key, L"ConfigOptions", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&options),
-                                  sizeof(options));
+        status = ::RegSetValueExW(
+            key,
+            L"ConfigOptions",
+            0,
+            REG_DWORD,
+            reinterpret_cast<const BYTE*>(&options),
+            sizeof(options)
+        );
     }
     if (status == ERROR_SUCCESS)
     {
-        status = ::RegSetValueExW(key, L"IPSECCARestriction", 0, REG_SZ, reinterpret_cast<const BYTE*>(empty.c_str()),
-                                  bytes(empty));
+        status = ::RegSetValueExW(
+            key,
+            L"IPSECCARestriction",
+            0,
+            REG_SZ,
+            reinterpret_cast<const BYTE*>(empty.c_str()),
+            bytes(empty)
+        );
     }
     ::RegCloseKey(key);
     return status == ERROR_SUCCESS ? std::error_code{} : win32_error(status);
@@ -147,7 +180,8 @@ void flush_resolver_cache()
     if (HMODULE dnsapi = ::LoadLibraryExW(L"dnsapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32))
     {
         using flush = BOOL(WINAPI*)();
-        if (auto function = reinterpret_cast<flush>(reinterpret_cast<void*>(::GetProcAddress(dnsapi, "DnsFlushResolverCache"))))
+        if (auto function =
+                reinterpret_cast<flush>(reinterpret_cast<void*>(::GetProcAddress(dnsapi, "DnsFlushResolverCache"))))
         {
             function();
         }
@@ -157,14 +191,16 @@ void flush_resolver_cache()
 
 std::error_code set_interface_servers(const GUID& guid, const dns_settings& settings, bool v6)
 {
-    static const auto function = [] {
+    static const auto function = []
+    {
         HMODULE iphlpapi = ::GetModuleHandleW(L"iphlpapi.dll");
         if (!iphlpapi)
         {
             iphlpapi = ::LoadLibraryExW(L"iphlpapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
         }
         return iphlpapi ? reinterpret_cast<set_interface_dns_settings>(
-                              reinterpret_cast<void*>(::GetProcAddress(iphlpapi, "SetInterfaceDnsSettings")))
+                              reinterpret_cast<void*>(::GetProcAddress(iphlpapi, "SetInterfaceDnsSettings"))
+                          )
                         : nullptr;
     }();
     if (!function)
@@ -237,7 +273,8 @@ std::error_code apply_dns(device::implementation& impl, const dns_settings& sett
         }
     }
     flush_resolver_cache();
-    impl.dns_revert = [guid, prefix] {
+    impl.dns_revert = [guid, prefix]
+    {
         delete_rules(prefix);
         dns_settings none;
         set_interface_servers(guid, none, false);

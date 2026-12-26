@@ -19,11 +19,6 @@
 // syn_retries|max_retransmissions N, config congestion reno|cubic.
 //
 // Every packet the stack sends must be matched by a ">" line before the next "<" line or command.
-#include <doctest/doctest.h>
-
-#include <tau/tun/packet.hpp>
-#include <tau/tun/stack.hpp>
-
 #include <charconv>
 #include <cmath>
 #include <deque>
@@ -33,6 +28,10 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include <doctest/doctest.h>
+#include <tau/tun/packet.hpp>
+#include <tau/tun/stack.hpp>
 
 using namespace tau::tun;
 using namespace std::chrono_literals;
@@ -68,8 +67,12 @@ struct segment_spec
 std::string describe(const tcp_segment& seg, std::uint32_t stack_isn, std::uint32_t peer_base)
 {
     std::string flags;
-    for (auto [bit, name] : {std::pair{tcp_flag::syn, 'S'}, {tcp_flag::fin, 'F'}, {tcp_flag::rst, 'R'},
-                             {tcp_flag::psh, 'P'}, {tcp_flag::ack, '.'}})
+    for (auto [bit, name] :
+         {std::pair{tcp_flag::syn, 'S'},
+          {tcp_flag::fin, 'F'},
+          {tcp_flag::rst, 'R'},
+          {tcp_flag::psh, 'P'},
+          {tcp_flag::ack, '.'}})
     {
         if (seg.has(bit))
         {
@@ -77,8 +80,15 @@ std::string describe(const tcp_segment& seg, std::uint32_t stack_isn, std::uint3
         }
     }
     const std::uint32_t rel = seg.seq - stack_isn;
-    std::string out = std::format("{} {}:{}({}) ack {} win {}", flags, rel, rel + seg.payload.size(), seg.payload.size(),
-                                  seg.ack - peer_base, seg.window);
+    std::string out = std::format(
+        "{} {}:{}({}) ack {} win {}",
+        flags,
+        rel,
+        rel + seg.payload.size(),
+        seg.payload.size(),
+        seg.ack - peer_base,
+        seg.window
+    );
     std::string opts;
     const auto add = [&](const std::string& o) { opts += (opts.empty() ? "" : ",") + o; };
     if (seg.options.mss)
@@ -102,7 +112,8 @@ std::string describe(const tcp_segment& seg, std::uint32_t stack_isn, std::uint3
         std::string blocks = "sack";
         for (std::size_t i = 0; i < seg.options.sack_count; ++i)
         {
-            blocks += std::format(" {}:{}", seg.options.sack[i].first - peer_base, seg.options.sack[i].second - peer_base);
+            blocks +=
+                std::format(" {}:{}", seg.options.sack[i].first - peer_base, seg.options.sack[i].second - peer_base);
         }
         add(blocks);
     }
@@ -144,7 +155,8 @@ public:
                 continue;
             }
             const double seconds = parse_double(time_text.starts_with('+') ? time_text.substr(1) : time_text);
-            const auto at = time_text.starts_with('+') ? last_time_ + to_duration(seconds) : time_point{} + to_duration(seconds);
+            const auto at =
+                time_text.starts_with('+') ? last_time_ + to_duration(seconds) : time_point{} + to_duration(seconds);
             last_time_ = at;
             ensure_stack();
             step(at, trim(rest));
@@ -372,24 +384,24 @@ private:
         {
             switch (c)
             {
-            case 'S':
-                spec.flags |= tcp_flag::syn;
-                break;
-            case 'F':
-                spec.flags |= tcp_flag::fin;
-                break;
-            case 'R':
-                spec.flags |= tcp_flag::rst;
-                break;
-            case 'P':
-                spec.flags |= tcp_flag::psh;
-                break;
-            case '.':
-                spec.flags |= tcp_flag::ack;
-                break;
-            default:
-                fail(std::format("unknown flag '{}'", c));
-                return std::nullopt;
+                case 'S':
+                    spec.flags |= tcp_flag::syn;
+                    break;
+                case 'F':
+                    spec.flags |= tcp_flag::fin;
+                    break;
+                case 'R':
+                    spec.flags |= tcp_flag::rst;
+                    break;
+                case 'P':
+                    spec.flags |= tcp_flag::psh;
+                    break;
+                case '.':
+                    spec.flags |= tcp_flag::ack;
+                    break;
+                default:
+                    fail(std::format("unknown flag '{}'", c));
+                    return std::nullopt;
             }
         }
         unsigned start = 0;
@@ -525,7 +537,8 @@ private:
             if (o.ts)
             {
                 const auto ms = static_cast<std::uint32_t>(
-                    std::chrono::duration_cast<std::chrono::milliseconds>(now_.time_since_epoch()).count());
+                    std::chrono::duration_cast<std::chrono::milliseconds>(now_.time_since_epoch()).count()
+                );
                 header.timestamps = std::pair{o.ts_val.value_or(ms), o.ts_ecr.value_or(stack_tsval_)};
             }
             for (const auto& [a, b] : o.sack)
@@ -588,13 +601,14 @@ private:
         {
             const auto& o = *spec->options;
             const auto& got = seg->options;
-            if ((o.mss && got.mss != o.mss) || (o.wscale && got.window_scale != o.wscale) ||
-                (o.sack_permitted && !got.sack_permitted))
+            if ((o.mss && got.mss != o.mss) || (o.wscale && got.window_scale != o.wscale)
+                || (o.sack_permitted && !got.sack_permitted))
             {
                 ok = false;
             }
-            if (o.ts && (!got.timestamps || (o.ts_val && got.timestamps->first != *o.ts_val) ||
-                         (o.ts_ecr && got.timestamps->second != *o.ts_ecr)))
+            if (o.ts
+                && (!got.timestamps || (o.ts_val && got.timestamps->first != *o.ts_val)
+                    || (o.ts_ecr && got.timestamps->second != *o.ts_ecr)))
             {
                 ok = false;
             }
@@ -606,7 +620,8 @@ private:
                 }
                 for (std::size_t i = 0; ok && i < o.sack.size(); ++i)
                 {
-                    if (got.sack[i].first - peer_isn != o.sack[i].first || got.sack[i].second - peer_isn != o.sack[i].second)
+                    if (got.sack[i].first - peer_isn != o.sack[i].first
+                        || got.sack[i].second - peer_isn != o.sack[i].second)
                     {
                         ok = false;
                     }
@@ -700,9 +715,12 @@ private:
             std::string reason;
             words >> kind >> reason;
             const std::pair<const char*, stack_event::kind> kinds[] = {
-                {"incoming", stack_event::kind::tcp_incoming}, {"established", stack_event::kind::tcp_established},
-                {"readable", stack_event::kind::tcp_readable}, {"writable", stack_event::kind::tcp_writable},
-                {"closed", stack_event::kind::tcp_closed}};
+                {"incoming", stack_event::kind::tcp_incoming},
+                {"established", stack_event::kind::tcp_established},
+                {"readable", stack_event::kind::tcp_readable},
+                {"writable", stack_event::kind::tcp_writable},
+                {"closed", stack_event::kind::tcp_closed}
+            };
             for (const auto& [label, value] : kinds)
             {
                 if (kind == label)
@@ -711,9 +729,12 @@ private:
                     if (event && !reason.empty())
                     {
                         const std::pair<const char*, close_reason> reasons[] = {
-                            {"normal", close_reason::normal}, {"reset", close_reason::reset},
-                            {"timeout", close_reason::timeout}, {"refused", close_reason::refused},
-                            {"unreachable", close_reason::unreachable}};
+                            {"normal", close_reason::normal},
+                            {"reset", close_reason::reset},
+                            {"timeout", close_reason::timeout},
+                            {"refused", close_reason::refused},
+                            {"unreachable", close_reason::unreachable}
+                        };
                         for (const auto& [r, v] : reasons)
                         {
                             if (reason == r && event->reason != v)
@@ -732,9 +753,19 @@ private:
             std::string expected;
             words >> expected;
             const auto state = net_->tcp_get_state(id);
-            static constexpr const char* names[] = {"syn_pending", "syn_sent",  "syn_received", "established",
-                                                    "fin_wait_1",  "fin_wait_2", "close_wait",   "closing",
-                                                    "last_ack",    "time_wait",  "closed"};
+            static constexpr const char* names[] = {
+                "syn_pending",
+                "syn_sent",
+                "syn_received",
+                "established",
+                "fin_wait_1",
+                "fin_wait_2",
+                "close_wait",
+                "closing",
+                "last_ack",
+                "time_wait",
+                "closed"
+            };
             const std::string actual = state ? names[static_cast<int>(*state)] : "gone";
             if (actual != expected)
             {
@@ -903,19 +934,23 @@ TEST_CASE("script: unacknowledged data is retransmitted with exponential backoff
 
 TEST_CASE("script: the retransmission timer gives up after max_retransmissions and resets")
 {
-    run_script(with_handshake(R"(
+    run_script(with_handshake(
+        R"(
 +0.1  send 100
 +0    > P. 1:101(100) ack 1
 +0.2  > P. 1:101(100) ack 1
 +0.4  > P. 1:101(100) ack 1
 +0.8  > R. 101:101(0) ack 1
 +0    event closed timeout
-)", "config max_retransmissions 2\n"));
+)",
+        "config max_retransmissions 2\n"
+    ));
 }
 
 TEST_CASE("script: three duplicate ACKs trigger a fast retransmit (NewReno, RFC 6582)")
 {
-    run_script(with_handshake(R"(
+    run_script(with_handshake(
+        R"(
 // Ten segments: the whole initial window (RFC 6928).
 +0.1  send 14480
 +0    > . 1:1449(1448) ack 1
@@ -937,7 +972,9 @@ TEST_CASE("script: three duplicate ACKs trigger a fast retransmit (NewReno, RFC 
 // The retransmission repaired the hole: everything is acknowledged.
 +0.02 < . 1:1(0) ack 14481 win 1024 <TS val 220 ecr *>
 +0    quiet
-)", "config sack off\n"));
+)",
+        "config sack off\n"
+    ));
 }
 
 TEST_CASE("script: SACK recovery retransmits only the holes (RFC 6675)")
@@ -1029,7 +1066,8 @@ TEST_CASE("script: out-of-order data is SACKed at once and delivered when the ho
 
 TEST_CASE("script: an active close goes through FIN-WAIT and TIME-WAIT")
 {
-    run_script(with_handshake(R"(
+    run_script(with_handshake(
+        R"(
 +0.1  shutdown
 +0    > F. 1:1(0) ack 1
 +0    state fin_wait_1
@@ -1045,12 +1083,15 @@ TEST_CASE("script: an active close goes through FIN-WAIT and TIME-WAIT")
 // After 2 MSL a new SYN for the same 4-tuple is a new connection, not a stray segment.
 +10.1 < S 0:0(0) win 65535 <mss 1460>
 +0    event incoming
-)", "config time_wait 10\n"));
+)",
+        "config time_wait 10\n"
+    ));
 }
 
 TEST_CASE("script: keepalive probes an idle peer and resets it after the last unanswered probe")
 {
-    run_script(with_handshake(R"(
+    run_script(with_handshake(
+        R"(
 // Idle for keepalive_idle: a probe with the sequence number just below SND.NXT (RFC 9293 3.8.4).
 +10   > . 0:0(0) ack 1
 +0.01 < . 1:1(0) ack 1 win 1024 <TS val 200 ecr *>
@@ -1060,7 +1101,9 @@ TEST_CASE("script: keepalive probes an idle peer and resets it after the last un
 +1    > . 0:0(0) ack 1
 +1    > R. 1:1(0) ack 1
 +0    event closed timeout
-)", "config keepalive_idle 10\nconfig keepalive_interval 1\nconfig keepalive_probes 3\n"));
+)",
+        "config keepalive_idle 10\nconfig keepalive_interval 1\nconfig keepalive_probes 3\n"
+    ));
 }
 
 TEST_CASE("script: PAWS drops a segment with an old timestamp and acknowledges it (RFC 7323 5.3)")

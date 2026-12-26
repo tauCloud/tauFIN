@@ -3,13 +3,13 @@
 // Shared by the libFuzzer entry (packet_fuzzer.cpp) and the randomized test (tests/fuzz_tests.cpp).
 #include "gso.hpp"
 
-#include <tau/tun/packet.hpp>
-#include <tau/tun/stack.hpp>
-
 #include <chrono>
 #include <cstring>
 #include <span>
 #include <vector>
+
+#include <tau/tun/packet.hpp>
+#include <tau/tun/stack.hpp>
 
 namespace tau::tun::fuzz
 {
@@ -30,7 +30,8 @@ inline stack make_stack()
 /// they are.
 inline void repair_checksums(std::vector<std::byte>& packet)
 {
-    const auto put16 = [&](std::size_t at, std::uint16_t value) {
+    const auto put16 = [&](std::size_t at, std::uint16_t value)
+    {
         packet[at] = static_cast<std::byte>(value >> 8);
         packet[at + 1] = static_cast<std::byte>(value);
     };
@@ -47,7 +48,8 @@ inline void repair_checksums(std::vector<std::byte>& packet)
     if (version == 4)
     {
         header = (std::to_integer<std::size_t>(packet[0]) & 0x0f) * 4;
-        end = static_cast<std::size_t>(std::to_integer<unsigned>(packet[2]) << 8 | std::to_integer<unsigned>(packet[3]));
+        end =
+            static_cast<std::size_t>(std::to_integer<unsigned>(packet[2]) << 8 | std::to_integer<unsigned>(packet[3]));
         if (header < 20 || header > packet.size() || end < header || end > packet.size())
         {
             return;
@@ -66,7 +68,10 @@ inline void repair_checksums(std::vector<std::byte>& packet)
     else if (version == 6 && packet.size() >= 40)
     {
         header = 40;
-        end = 40 + static_cast<std::size_t>(std::to_integer<unsigned>(packet[4]) << 8 | std::to_integer<unsigned>(packet[5]));
+        end = 40
+              + static_cast<std::size_t>(
+                  std::to_integer<unsigned>(packet[4]) << 8 | std::to_integer<unsigned>(packet[5])
+              );
         if (end > packet.size())
         {
             return;
@@ -124,64 +129,65 @@ inline void one_input(std::span<const std::byte> input)
 
     switch (mode)
     {
-    case 0: // the parsers
-        if (auto ip = parse_ip(body))
-        {
-            (void)parse_tcp(*ip);
-            (void)parse_udp(*ip);
-            (void)parse_icmp(*ip);
-        }
-        (void)flow_shard(body, 7);
-        break;
-    case 1: // the stack, which keeps state between inputs; mode 2 first makes the checksums right
-    case 2: {
-        std::vector<std::byte> packet(body.begin(), body.end());
-        if (mode == 2)
-        {
-            repair_checksums(packet);
-        }
-        net.input(packet, now);
-        net.advance(now);
-        while (auto packet = net.pop_output())
-        {
-            net.recycle(std::move(*packet));
-        }
-        while (auto event = net.pop_event())
-        {
-            if (event->type == stack_event::kind::tcp_readable)
+        case 0: // the parsers
+            if (auto ip = parse_ip(body))
             {
-                std::byte sink[4096];
-                while (net.tcp_receive(event->connection, sink, now) > 0)
+                (void)parse_tcp(*ip);
+                (void)parse_udp(*ip);
+                (void)parse_icmp(*ip);
+            }
+            (void)flow_shard(body, 7);
+            break;
+        case 1: // the stack, which keeps state between inputs; mode 2 first makes the checksums right
+        case 2:
+        {
+            std::vector<std::byte> packet(body.begin(), body.end());
+            if (mode == 2)
+            {
+                repair_checksums(packet);
+            }
+            net.input(packet, now);
+            net.advance(now);
+            while (auto packet = net.pop_output())
+            {
+                net.recycle(std::move(*packet));
+            }
+            while (auto event = net.pop_event())
+            {
+                if (event->type == stack_event::kind::tcp_readable)
                 {
+                    std::byte sink[4096];
+                    while (net.tcp_receive(event->connection, sink, now) > 0)
+                    {
+                    }
+                }
+                if (event->type == stack_event::kind::udp_datagram)
+                {
+                    (void)net.udp_send(event->destination, event->source, event->payload, now);
                 }
             }
-            if (event->type == stack_event::kind::udp_datagram)
-            {
-                (void)net.udp_send(event->destination, event->source, event->payload, now);
-            }
+            break;
         }
-        break;
-    }
-    case 3: // a packet read from a Linux TUN device with a virtio_net_hdr
-        if (body.size() >= detail::vnet_header::size)
-        {
-            const auto header = detail::vnet_header::decode(body);
-            std::vector<std::byte> packet(body.begin() + detail::vnet_header::size, body.end());
-            if ((header.gso_type & ~detail::vnet_header::gso_ecn) == detail::vnet_header::gso_none)
+        case 3: // a packet read from a Linux TUN device with a virtio_net_hdr
+            if (body.size() >= detail::vnet_header::size)
             {
-                (void)detail::complete_checksum(header, packet);
-            }
-            else
-            {
-                std::vector<std::vector<std::byte>> segments;
-                (void)detail::gso_split(header, packet, segments);
-                for (const auto& segment : segments)
+                const auto header = detail::vnet_header::decode(body);
+                std::vector<std::byte> packet(body.begin() + detail::vnet_header::size, body.end());
+                if ((header.gso_type & ~detail::vnet_header::gso_ecn) == detail::vnet_header::gso_none)
                 {
-                    net.input(segment, now);
+                    (void)detail::complete_checksum(header, packet);
+                }
+                else
+                {
+                    std::vector<std::vector<std::byte>> segments;
+                    (void)detail::gso_split(header, packet, segments);
+                    for (const auto& segment : segments)
+                    {
+                        net.input(segment, now);
+                    }
                 }
             }
-        }
-        break;
+            break;
     }
 }
 } // namespace tau::tun::fuzz

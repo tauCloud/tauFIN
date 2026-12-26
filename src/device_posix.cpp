@@ -3,8 +3,9 @@
 
 #include "device_impl.hpp"
 
-#include <arpa/inet.h>
 #include <cerrno>
+
+#include <arpa/inet.h>
 #include <fcntl.h>
 #include <sys/socket.h>
 #include <sys/uio.h>
@@ -91,8 +92,7 @@ std::expected<void, std::error_code> write_packet(device::implementation& impl, 
         if (impl.packet_framing == framing::address_family)
         {
             std::uint32_t header = family_header(packet);
-            iovec parts[2] = {{&header, sizeof(header)},
-                              {const_cast<std::byte*>(packet.data()), packet.size()}};
+            iovec parts[2] = {{&header, sizeof(header)}, {const_cast<std::byte*>(packet.data()), packet.size()}};
             sent = ::writev(impl.handle, parts, 2);
         }
         else
@@ -106,15 +106,18 @@ std::expected<void, std::error_code> write_packet(device::implementation& impl, 
                 continue;
             }
             // A full utun/tun queue reports ENOBUFS: the caller may retry later or drop, like a full socket.
-            return std::unexpected(errno == ENOBUFS ? std::make_error_code(std::errc::operation_would_block)
-                                                    : errno_code());
+            return std::unexpected(
+                errno == ENOBUFS ? std::make_error_code(std::errc::operation_would_block) : errno_code()
+            );
         }
         return {};
     }
 }
 
-std::expected<std::size_t, std::error_code> write_packets(device::implementation& impl,
-                                                          std::span<const std::span<const std::byte>> packets)
+std::expected<std::size_t, std::error_code> write_packets(
+    device::implementation& impl,
+    std::span<const std::span<const std::byte>> packets
+)
 {
 #if defined(__linux__) && !defined(__ANDROID__)
     if (impl.offload)
@@ -153,8 +156,12 @@ void close_device(device::implementation& impl) noexcept
 }
 } // namespace detail
 
-std::expected<device, std::error_code> device::adopt(native_handle descriptor, framing packet_framing,
-                                                     std::uint16_t mtu, bool take_ownership)
+std::expected<device, std::error_code> device::adopt(
+    native_handle descriptor,
+    framing packet_framing,
+    std::uint16_t mtu,
+    bool take_ownership
+)
 {
     if (descriptor < 0)
     {

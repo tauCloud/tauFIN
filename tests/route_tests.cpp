@@ -1,8 +1,3 @@
-#include <doctest/doctest.h>
-
-#include <tau/tun/device.hpp>
-#include <tau/tun/route.hpp>
-
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
@@ -12,6 +7,10 @@
 #include <random>
 #include <string>
 #include <thread>
+
+#include <doctest/doctest.h>
+#include <tau/tun/device.hpp>
+#include <tau/tun/route.hpp>
 
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
@@ -29,10 +28,11 @@
 #include <windows.h>
 using socket_type = SOCKET;
 #else
+#include <cerrno>
+
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
-#include <cerrno>
 #include <unistd.h>
 using socket_type = int;
 #endif
@@ -110,8 +110,8 @@ TEST_CASE("subtract_prefixes")
     SUBCASE("private ranges out of a full tunnel")
     {
         const std::vector include{prefix("0.0.0.0/0")};
-        const std::vector exclude{prefix("10.0.0.0/8"), prefix("172.16.0.0/12"), prefix("192.168.0.0/16"),
-                                  prefix("192.168.1.0/24")};
+        const std::vector
+            exclude{prefix("10.0.0.0/8"), prefix("172.16.0.0/12"), prefix("192.168.0.0/16"), prefix("192.168.1.0/24")};
         const auto result = subtract_prefixes(include, exclude);
         std::mt19937_64 random(11);
         for (int i = 0; i < 5000; ++i)
@@ -158,8 +158,14 @@ TEST_CASE("default_interface")
         CHECK(v4.error() == std::make_error_code(std::errc::network_unreachable));
         return;
     }
-    MESSAGE("IPv4 default route: ", v4->name, " index ", v4->index,
-            " via ", v4->gateway ? v4->gateway->to_string() : std::string("(on-link)"));
+    MESSAGE(
+        "IPv4 default route: ",
+        v4->name,
+        " index ",
+        v4->index,
+        " via ",
+        v4->gateway ? v4->gateway->to_string() : std::string("(on-link)")
+    );
     CHECK(v4->index != 0);
     CHECK_FALSE(v4->name.empty());
     if (v4->gateway)
@@ -192,12 +198,14 @@ namespace
 {
 #ifdef _WIN32
 constexpr socket_type bad_socket = INVALID_SOCKET;
+
 void close_socket(socket_type s)
 {
     ::closesocket(s);
 }
 #else
 constexpr socket_type bad_socket = -1;
+
 void close_socket(socket_type s)
 {
     ::close(s);
@@ -302,22 +310,31 @@ void check_full_tunnel(const device_config& config, const egress_interface& phys
     const auto v4_excluded = source_for("9.9.9.9");
 #if defined(__FreeBSD__)
     // No per-socket interface binding on FreeBSD: the tunnel's own traffic relies on excluded routes.
-    const auto v4_bound = source_for("9.9.9.9", [&](socket_type s, ip_version family) {
-        CHECK(bind_to_interface(static_cast<native_socket>(s), family, physical.index) ==
-              std::make_error_code(std::errc::operation_not_supported));
-    });
+    const auto v4_bound = source_for(
+        "9.9.9.9",
+        [&](socket_type s, ip_version family)
+        {
+            CHECK(
+                bind_to_interface(static_cast<native_socket>(s), family, physical.index)
+                == std::make_error_code(std::errc::operation_not_supported)
+            );
+        }
+    );
 #else
-    const auto v4_bound = source_for("1.1.1.1", [&](socket_type s, ip_version family) {
-        CHECK_FALSE(bind_to_interface(static_cast<native_socket>(s), family, physical.index));
-    });
+    const auto v4_bound = source_for(
+        "1.1.1.1",
+        [&](socket_type s, ip_version family)
+        { CHECK_FALSE(bind_to_interface(static_cast<native_socket>(s), family, physical.index)); }
+    );
 #endif
 #if defined(__linux__)
     std::string v4_marked;
     if (config.policy_routing)
     {
-        v4_marked = source_for("1.1.1.1", [&](socket_type s, ip_version) {
-            CHECK_FALSE(set_socket_mark(s, config.policy_routing->fwmark));
-        });
+        v4_marked = source_for(
+            "1.1.1.1",
+            [&](socket_type s, ip_version) { CHECK_FALSE(set_socket_mark(s, config.policy_routing->fwmark)); }
+        );
     }
 #endif
     const auto v6_inside = source_for("2606:4700:4700::1111");
@@ -434,7 +451,9 @@ TEST_CASE("set_routes changes the routes of a live device" * doctest::skip(!priv
     REQUIRE(::pipe(pipe_fds) == 0);
     auto adopted = device::adopt(pipe_fds[0], framing::none, 1500, true);
     REQUIRE(adopted);
-    CHECK(adopted->set_routes({prefix("198.18.0.0/24")}, {}) == std::make_error_code(std::errc::operation_not_supported));
+    CHECK(
+        adopted->set_routes({prefix("198.18.0.0/24")}, {}) == std::make_error_code(std::errc::operation_not_supported)
+    );
     ::close(pipe_fds[1]);
 #endif
 #ifdef _WIN32

@@ -1,8 +1,8 @@
-#include <tau/tun/address.hpp>
-
 #include <algorithm>
 #include <charconv>
 #include <format>
+
+#include <tau/tun/address.hpp>
 
 namespace tau::tun
 {
@@ -67,8 +67,8 @@ std::optional<std::array<std::uint8_t, 16>> parse_v6(std::string_view text)
         }
         unsigned value = 0;
         const auto [next, error] = std::from_chars(piece.data(), piece.data() + piece.size(), value, 16);
-        if (piece.empty() || piece.size() > 4 || error != std::errc{} || next != piece.data() + piece.size() ||
-            count == 8)
+        if (piece.empty() || piece.size() > 4 || error != std::errc{} || next != piece.data() + piece.size()
+            || count == 8)
         {
             return std::nullopt;
         }
@@ -154,8 +154,8 @@ std::string ip_address::to_string() const
     {
         groups[i] = static_cast<std::uint16_t>(bytes[2 * i] << 8 | bytes[2 * i + 1]);
     }
-    if (std::all_of(bytes.begin(), bytes.begin() + 10, [](std::uint8_t b) { return b == 0; }) && bytes[10] == 0xff &&
-        bytes[11] == 0xff)
+    if (std::all_of(bytes.begin(), bytes.begin() + 10, [](std::uint8_t b) { return b == 0; }) && bytes[10] == 0xff
+        && bytes[11] == 0xff)
     {
         return std::format("::ffff:{}.{}.{}.{}", bytes[12], bytes[13], bytes[14], bytes[15]);
     }
@@ -206,7 +206,8 @@ std::string endpoint::to_string() const
 std::size_t endpoint_hash::operator()(const endpoint& value) const noexcept
 {
     std::uint64_t hash = 1469598103934665603ull;
-    auto mix = [&](std::uint8_t byte) {
+    auto mix = [&](std::uint8_t byte)
+    {
         hash ^= byte;
         hash *= 1099511628211ull;
     };

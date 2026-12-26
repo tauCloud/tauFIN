@@ -13,6 +13,7 @@
 #include <cerrno>
 #include <cstddef>
 #include <cstring>
+
 #include <fcntl.h>
 #include <net/if.h>
 #include <net/if_dl.h>
@@ -72,8 +73,11 @@ std::optional<ip_address> address_of(const sockaddr* address, ip_version version
     }
     if (address->sa_len > offset)
     {
-        std::memcpy(out.bytes.data(), reinterpret_cast<const std::uint8_t*>(address) + offset,
-                    std::min<std::size_t>(size, address->sa_len - offset));
+        std::memcpy(
+            out.bytes.data(),
+            reinterpret_cast<const std::uint8_t*>(address) + offset,
+            std::min<std::size_t>(size, address->sa_len - offset)
+        );
     }
     return out;
 }
@@ -91,8 +95,10 @@ bool all_zero(const ip_address& address) noexcept
 }
 } // namespace
 
-std::expected<detail::bsd_default_route, std::error_code> detail::find_default_route(ip_version version,
-                                                                               std::uint32_t exclude_index)
+std::expected<detail::bsd_default_route, std::error_code> detail::find_default_route(
+    ip_version version,
+    std::uint32_t exclude_index
+)
 {
     const int family = version == ip_version::v4 ? AF_INET : AF_INET6;
     int mib[6] = {CTL_NET, PF_ROUTE, 0, family, NET_RT_DUMP, 0};
@@ -128,8 +134,8 @@ std::expected<detail::bsd_default_route, std::error_code> detail::find_default_r
         }
         const std::size_t end = std::min(table.size(), offset + header.rtm_msglen);
         const std::size_t next = offset + header.rtm_msglen;
-        bool usable = (header.rtm_flags & RTF_UP) && header.rtm_index != 0 &&
-                      static_cast<std::uint32_t>(header.rtm_index) != exclude_index;
+        bool usable = (header.rtm_flags & RTF_UP) && header.rtm_index != 0
+                      && static_cast<std::uint32_t>(header.rtm_index) != exclude_index;
 #if defined(__APPLE__)
         // Each interface also has a default route scoped to it; the unscoped one is the system's choice.
         usable = usable && !(header.rtm_flags & RTF_IFSCOPE);
@@ -152,8 +158,10 @@ std::expected<detail::bsd_default_route, std::error_code> detail::find_default_r
                 {
                     destination = address_of(address, version);
                 }
-                else if (bit == RTAX_GATEWAY && (header.rtm_flags & RTF_GATEWAY) && address->sa_family == family &&
-                         address->sa_len <= sizeof(sockaddr_storage))
+                else if (
+                    bit == RTAX_GATEWAY && (header.rtm_flags & RTF_GATEWAY) && address->sa_family == family
+                    && address->sa_len <= sizeof(sockaddr_storage)
+                )
                 {
                     sockaddr_storage raw{};
                     std::memcpy(&raw, address, address->sa_len);
@@ -194,8 +202,8 @@ std::expected<egress_interface, std::error_code> default_interface(ip_version ve
     if (route->gateway)
     {
         out.gateway = address_of(reinterpret_cast<const sockaddr*>(&*route->gateway), version);
-        if (out.gateway && version == ip_version::v6 && out.gateway->bytes[0] == 0xfe &&
-            (out.gateway->bytes[1] & 0xc0) == 0x80)
+        if (out.gateway && version == ip_version::v6 && out.gateway->bytes[0] == 0xfe
+            && (out.gateway->bytes[1] & 0xc0) == 0x80)
         {
             out.gateway->bytes[2] = 0; // the kernel embeds the link-local scope here
             out.gateway->bytes[3] = 0;
@@ -254,8 +262,8 @@ std::expected<std::unique_ptr<route_monitor::implementation>, std::error_code> c
         return std::unexpected(os_error());
     }
     const int flags = ::fcntl(impl->handle, F_GETFL);
-    if (flags < 0 || ::fcntl(impl->handle, F_SETFL, flags | O_NONBLOCK) < 0 ||
-        ::fcntl(impl->handle, F_SETFD, FD_CLOEXEC) < 0)
+    if (flags < 0 || ::fcntl(impl->handle, F_SETFL, flags | O_NONBLOCK) < 0
+        || ::fcntl(impl->handle, F_SETFD, FD_CLOEXEC) < 0)
     {
         return std::unexpected(os_error());
     }

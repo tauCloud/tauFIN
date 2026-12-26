@@ -24,8 +24,8 @@ std::optional<std::string> detail::normalize_domain(std::string_view domain)
     out.reserve(domain.size());
     for (char c : domain)
     {
-        const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' ||
-                        c == '.' || c == '_';
+        const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-'
+                        || c == '.' || c == '_';
         if (!ok)
         {
             return std::nullopt;
@@ -199,6 +199,7 @@ void device::close() noexcept
         impl_.reset();
     }
 }
+
 std::expected<std::size_t, std::error_code> device::write_batch(std::span<const std::span<const std::byte>> packets)
 {
     if (!impl_)

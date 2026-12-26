@@ -1,8 +1,8 @@
-#include <tau/tun/packet.hpp>
-
 #include <bit>
 #include <cassert>
 #include <cstring>
+
+#include <tau/tun/packet.hpp>
 
 namespace tau::tun
 {
@@ -55,8 +55,14 @@ void put_address(std::vector<std::byte>& out, const ip_address& address)
 }
 
 // Writes the IP header; returns the offset of the transport header.
-std::size_t write_ip_header(std::vector<std::byte>& out, const ip_address& source, const ip_address& destination,
-                            std::uint8_t protocol, std::size_t transport_size, std::uint8_t hop_limit)
+std::size_t write_ip_header(
+    std::vector<std::byte>& out,
+    const ip_address& source,
+    const ip_address& destination,
+    std::uint8_t protocol,
+    std::size_t transport_size,
+    std::uint8_t hop_limit
+)
 {
     assert(source.version == destination.version);
     out.clear();
@@ -86,8 +92,12 @@ std::size_t write_ip_header(std::vector<std::byte>& out, const ip_address& sourc
 
 bool transport_checksum_ok(const ip_packet& packet, std::uint8_t protocol)
 {
-    std::uint32_t sum =
-        pseudo_header_sum(packet.source, packet.destination, protocol, static_cast<std::uint32_t>(packet.payload.size()));
+    std::uint32_t sum = pseudo_header_sum(
+        packet.source,
+        packet.destination,
+        protocol,
+        static_cast<std::uint32_t>(packet.payload.size())
+    );
     sum = checksum_partial(packet.payload, sum);
     return checksum_fold(sum) == 0;
 }
@@ -104,8 +114,8 @@ std::uint32_t checksum_partial(std::span<const std::byte> data, std::uint32_t su
     {
         std::uint32_t words[8];
         std::memcpy(words, p, sizeof(words));
-        accumulator += static_cast<std::uint64_t>(words[0]) + words[1] + words[2] + words[3] + words[4] + words[5] +
-                       words[6] + words[7];
+        accumulator += static_cast<std::uint64_t>(words[0]) + words[1] + words[2] + words[3] + words[4] + words[5]
+                       + words[6] + words[7];
         p += 32;
         remaining -= 32;
     }
@@ -144,11 +154,16 @@ std::uint16_t checksum_fold(std::uint32_t sum) noexcept
     return static_cast<std::uint16_t>(~sum);
 }
 
-std::uint32_t pseudo_header_sum(const ip_address& source, const ip_address& destination, std::uint8_t protocol,
-                                std::uint32_t length) noexcept
+std::uint32_t pseudo_header_sum(
+    const ip_address& source,
+    const ip_address& destination,
+    std::uint8_t protocol,
+    std::uint32_t length
+) noexcept
 {
     std::uint64_t sum = 0;
-    const auto add_address = [&](const ip_address& address) {
+    const auto add_address = [&](const ip_address& address)
+    {
         const auto bytes = address.view();
         for (std::size_t i = 0; i < bytes.size(); i += 2)
         {
@@ -341,35 +356,35 @@ std::expected<tcp_segment, packet_error> parse_tcp(const ip_packet& packet)
         const auto body = options.subspan(2, length - 2);
         switch (kind)
         {
-        case 2:
-            if (body.size() == 2)
-            {
-                result.options.mss = be16(body, 0);
-            }
-            break;
-        case 3:
-            if (body.size() == 1)
-            {
-                result.options.window_scale = u8(body, 0);
-            }
-            break;
-        case 4:
-            result.options.sack_permitted = true;
-            break;
-        case 5:
-            for (std::size_t i = 0; i + 8 <= body.size() && result.options.sack_count < 4; i += 8)
-            {
-                result.options.sack[result.options.sack_count++] = {be32(body, i), be32(body, i + 4)};
-            }
-            break;
-        case 8:
-            if (body.size() == 8)
-            {
-                result.options.timestamps = std::pair{be32(body, 0), be32(body, 4)};
-            }
-            break;
-        default:
-            break;
+            case 2:
+                if (body.size() == 2)
+                {
+                    result.options.mss = be16(body, 0);
+                }
+                break;
+            case 3:
+                if (body.size() == 1)
+                {
+                    result.options.window_scale = u8(body, 0);
+                }
+                break;
+            case 4:
+                result.options.sack_permitted = true;
+                break;
+            case 5:
+                for (std::size_t i = 0; i + 8 <= body.size() && result.options.sack_count < 4; i += 8)
+                {
+                    result.options.sack[result.options.sack_count++] = {be32(body, i), be32(body, i + 4)};
+                }
+                break;
+            case 8:
+                if (body.size() == 8)
+                {
+                    result.options.timestamps = std::pair{be32(body, 0), be32(body, 4)};
+                }
+                break;
+            default:
+                break;
         }
         options = options.subspan(length);
     }
@@ -444,8 +459,14 @@ std::size_t tcp_options_size(const tcp_header& header) noexcept
     return std::min<std::size_t>(size, 40);
 }
 
-void build_tcp(std::vector<std::byte>& out, const endpoint& source, const endpoint& destination,
-               const tcp_header& header, std::span<const std::byte> payload, std::uint8_t hop_limit)
+void build_tcp(
+    std::vector<std::byte>& out,
+    const endpoint& source,
+    const endpoint& destination,
+    const tcp_header& header,
+    std::span<const std::byte> payload,
+    std::uint8_t hop_limit
+)
 {
     tcp_header options = header;
     // Keep within the 40-byte option space: drop SACK blocks that do not fit.
@@ -456,8 +477,8 @@ void build_tcp(std::vector<std::byte>& out, const endpoint& source, const endpoi
     const std::size_t options_size = tcp_options_size(options);
     const std::size_t tcp_size = 20 + options_size + payload.size();
     out.reserve(ip_header_size(source.address.version) + tcp_size);
-    const std::size_t offset = write_ip_header(out, source.address, destination.address, ip_protocol::tcp, tcp_size,
-                                               hop_limit);
+    const std::size_t offset =
+        write_ip_header(out, source.address, destination.address, ip_protocol::tcp, tcp_size, hop_limit);
     put16(out, source.port);
     put16(out, destination.port);
     put32(out, options.seq);
@@ -473,7 +494,8 @@ void build_tcp(std::vector<std::byte>& out, const endpoint& source, const endpoi
         put8(out, 4);
         put16(out, *options.mss);
     }
-    const auto put_timestamps = [&] {
+    const auto put_timestamps = [&]
+    {
         put8(out, 8);
         put8(out, 10);
         put32(out, options.timestamps->first);
@@ -521,38 +543,50 @@ void build_tcp(std::vector<std::byte>& out, const endpoint& source, const endpoi
         }
     }
     out.insert(out.end(), payload.begin(), payload.end());
-    std::uint32_t sum = pseudo_header_sum(source.address, destination.address, ip_protocol::tcp,
-                                          static_cast<std::uint32_t>(tcp_size));
+    std::uint32_t sum =
+        pseudo_header_sum(source.address, destination.address, ip_protocol::tcp, static_cast<std::uint32_t>(tcp_size));
     sum = checksum_partial(std::span(out).subspan(offset), sum);
     store16(out, offset + 16, checksum_fold(sum));
 }
 
-void build_udp(std::vector<std::byte>& out, const endpoint& source, const endpoint& destination,
-               std::span<const std::byte> payload, std::uint8_t hop_limit)
+void build_udp(
+    std::vector<std::byte>& out,
+    const endpoint& source,
+    const endpoint& destination,
+    std::span<const std::byte> payload,
+    std::uint8_t hop_limit
+)
 {
     const std::size_t udp_size = 8 + payload.size();
     out.reserve(ip_header_size(source.address.version) + udp_size);
-    const std::size_t offset = write_ip_header(out, source.address, destination.address, ip_protocol::udp, udp_size,
-                                               hop_limit);
+    const std::size_t offset =
+        write_ip_header(out, source.address, destination.address, ip_protocol::udp, udp_size, hop_limit);
     put16(out, source.port);
     put16(out, destination.port);
     put16(out, static_cast<std::uint16_t>(udp_size));
     put16(out, 0);
     out.insert(out.end(), payload.begin(), payload.end());
-    std::uint32_t sum = pseudo_header_sum(source.address, destination.address, ip_protocol::udp,
-                                          static_cast<std::uint32_t>(udp_size));
+    std::uint32_t sum =
+        pseudo_header_sum(source.address, destination.address, ip_protocol::udp, static_cast<std::uint32_t>(udp_size));
     sum = checksum_partial(std::span(out).subspan(offset), sum);
     std::uint16_t checksum = checksum_fold(sum);
     store16(out, offset + 6, checksum == 0 ? 0xffff : checksum); // zero means "no checksum"
 }
 
-void build_icmp(std::vector<std::byte>& out, const ip_address& source, const ip_address& destination,
-                std::uint8_t type, std::uint8_t code, std::span<const std::byte> body, std::uint8_t hop_limit)
+void build_icmp(
+    std::vector<std::byte>& out,
+    const ip_address& source,
+    const ip_address& destination,
+    std::uint8_t type,
+    std::uint8_t code,
+    std::span<const std::byte> body,
+    std::uint8_t hop_limit
+)
 {
     const bool v6 = source.version == ip_version::v6;
     const std::size_t icmp_size = 4 + body.size();
-    const std::size_t offset = write_ip_header(out, source, destination, v6 ? ip_protocol::icmpv6 : ip_protocol::icmp,
-                                               icmp_size, hop_limit);
+    const std::size_t offset =
+        write_ip_header(out, source, destination, v6 ? ip_protocol::icmpv6 : ip_protocol::icmp, icmp_size, hop_limit);
     put8(out, type);
     put8(out, code);
     put16(out, 0);
@@ -562,17 +596,31 @@ void build_icmp(std::vector<std::byte>& out, const ip_address& source, const ip_
     sum = checksum_partial(std::span(out).subspan(offset), sum);
     store16(out, offset + 2, checksum_fold(sum));
 }
-void build_ip(std::vector<std::byte>& out, const ip_address& source, const ip_address& destination,
-              std::uint8_t protocol, std::span<const std::byte> payload, std::uint8_t hop_limit)
+
+void build_ip(
+    std::vector<std::byte>& out,
+    const ip_address& source,
+    const ip_address& destination,
+    std::uint8_t protocol,
+    std::span<const std::byte> payload,
+    std::uint8_t hop_limit
+)
 {
     out.reserve(ip_header_size(source.version) + payload.size());
     write_ip_header(out, source, destination, protocol, payload.size(), hop_limit);
     out.insert(out.end(), payload.begin(), payload.end());
 }
 
-void build_fragments(std::vector<std::vector<std::byte>>& out, const ip_address& source,
-                     const ip_address& destination, std::uint8_t protocol, std::span<const std::byte> payload,
-                     std::uint32_t identification, std::uint16_t mtu, std::uint8_t hop_limit)
+void build_fragments(
+    std::vector<std::vector<std::byte>>& out,
+    const ip_address& source,
+    const ip_address& destination,
+    std::uint8_t protocol,
+    std::span<const std::byte> payload,
+    std::uint32_t identification,
+    std::uint16_t mtu,
+    std::uint8_t hop_limit
+)
 {
     const bool v4 = source.version == ip_version::v4;
     const std::size_t overhead = v4 ? 20 : 48; // IPv6 adds the 8-byte Fragment header
@@ -598,8 +646,11 @@ void build_fragments(std::vector<std::vector<std::byte>>& out, const ip_address&
             put16(packet, static_cast<std::uint16_t>(offset | (more ? 1 : 0)));
             put32(packet, identification);
         }
-        packet.insert(packet.end(), payload.begin() + static_cast<std::ptrdiff_t>(offset),
-                      payload.begin() + static_cast<std::ptrdiff_t>(offset + length));
+        packet.insert(
+            packet.end(),
+            payload.begin() + static_cast<std::ptrdiff_t>(offset),
+            payload.begin() + static_cast<std::ptrdiff_t>(offset + length)
+        );
         out.push_back(std::move(packet));
         if (payload.empty())
         {

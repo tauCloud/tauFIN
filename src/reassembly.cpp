@@ -21,33 +21,48 @@ std::optional<std::vector<std::byte>> reassembler::add(const ip_packet& fragment
     const std::uint32_t end = begin + static_cast<std::uint32_t>(fragment.payload.size());
     // The rebuilt IPv4 total length includes its 20-byte header. IPv6 counts only the payload.
     const auto max_payload = fragment.version == ip_version::v4 ? 65535u - 20u : 65535u;
-    if (max_datagrams_ == 0 || fragment.payload.empty() || fragment.payload.size() > max_bytes_ ||
-        (fragment.more_fragments && fragment.payload.size() % 8 != 0) || end > max_payload)
+    if (max_datagrams_ == 0 || fragment.payload.empty() || fragment.payload.size() > max_bytes_
+        || (fragment.more_fragments && fragment.payload.size() % 8 != 0) || end > max_payload)
     {
         ++dropped;
         return std::nullopt;
     }
-    auto it = std::ranges::find_if(datagrams_, [&](const datagram& d) {
-        return d.version == fragment.version && d.id == fragment.fragment_id && d.source == fragment.source &&
-               d.destination == fragment.destination &&
-               (fragment.version == ip_version::v6 || d.protocol == fragment.protocol);
-    });
+    auto it = std::ranges::find_if(
+        datagrams_,
+        [&](const datagram& d)
+        {
+            return d.version == fragment.version && d.id == fragment.fragment_id && d.source == fragment.source
+                   && d.destination == fragment.destination
+                   && (fragment.version == ip_version::v6 || d.protocol == fragment.protocol);
+        }
+    );
     if (it == datagrams_.end())
     {
         if (datagrams_.size() >= max_datagrams_)
         {
             discard(datagrams_.begin()); // evict the oldest
         }
-        datagrams_.push_back(datagram{fragment.version, fragment.source, fragment.destination, fragment.protocol,
-                                      fragment.hop_limit, fragment.fragment_id, std::nullopt, {}, 0,
-                                      now + timeout_});
+        datagrams_.push_back(
+            datagram{
+                fragment.version,
+                fragment.source,
+                fragment.destination,
+                fragment.protocol,
+                fragment.hop_limit,
+                fragment.fragment_id,
+                std::nullopt,
+                {},
+                0,
+                now + timeout_
+            }
+        );
         it = std::prev(datagrams_.end());
     }
     auto& d = *it;
     if (!fragment.more_fragments)
     {
-        if ((d.total && *d.total != end) ||
-            (!d.pieces.empty() && d.pieces.back().offset + d.pieces.back().data.size() > end))
+        if ((d.total && *d.total != end)
+            || (!d.pieces.empty() && d.pieces.back().offset + d.pieces.back().data.size() > end))
         {
             discard(it);
             ++dropped;
@@ -62,8 +77,8 @@ std::optional<std::vector<std::byte>> reassembler::add(const ip_packet& fragment
     }
     // RFC 5722: any overlap invalidates the datagram (exact duplicates are ignored).
     auto position = std::ranges::find_if(d.pieces, [&](const piece& p) { return p.offset >= begin; });
-    if (position != d.pieces.end() && position->offset == begin &&
-        fragment.more_fragments == (d.total != end) && std::ranges::equal(position->data, fragment.payload))
+    if (position != d.pieces.end() && position->offset == begin && fragment.more_fragments == (d.total != end)
+        && std::ranges::equal(position->data, fragment.payload))
     {
         return std::nullopt; // same bytes and final-fragment flag
     }

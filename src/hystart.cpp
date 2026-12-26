@@ -12,8 +12,12 @@ bool seq_ge(std::uint32_t a, std::uint32_t b) noexcept
 }
 } // namespace
 
-hystart::growth hystart::on_ack(std::uint32_t acked, std::uint32_t smss, std::uint32_t ack,
-                                std::uint32_t snd_max) noexcept
+hystart::growth hystart::on_ack(
+    std::uint32_t acked,
+    std::uint32_t smss,
+    std::uint32_t ack,
+    std::uint32_t snd_max
+) noexcept
 {
     growth out;
     if (phase_ == phase::done)

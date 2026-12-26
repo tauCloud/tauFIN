@@ -1,12 +1,12 @@
 #pragma once
 
 // Internal: the stack's UDP session table (RFC 4787 mapping, filtering and timers).
-#include <tau/tun/stack.hpp>
-
 #include <list>
 #include <optional>
 #include <unordered_map>
 #include <vector>
+
+#include <tau/tun/stack.hpp>
 
 namespace tau::tun::detail
 {
@@ -27,8 +27,13 @@ public:
 
     /// A datagram from `device` to `remote`: the session id, created with `new_id` when there is none. A new
     /// session past the limit closes the least recently active one into `evicted`.
-    connection_id on_outbound(const endpoint& device, const endpoint& remote, time_point now, connection_id new_id,
-                              std::vector<closed>& evicted);
+    connection_id on_outbound(
+        const endpoint& device,
+        const endpoint& remote,
+        time_point now,
+        connection_id new_id,
+        std::vector<closed>& evicted
+    );
 
     enum class verdict
     {
@@ -45,7 +50,11 @@ public:
     /// Close sessions idle past their timeout into `expired`.
     void expire(time_point now, std::vector<closed>& expired);
     [[nodiscard]] std::optional<time_point> next_deadline() const;
-    [[nodiscard]] std::size_t size() const noexcept { return sessions_.size(); }
+
+    [[nodiscard]] std::size_t size() const noexcept
+    {
+        return sessions_.size();
+    }
 
 private:
     struct session
@@ -59,11 +68,16 @@ private:
     };
 
     // Sessions in order of last activity, one list per timeout so each list is also in deadline order.
-    std::list<connection_id>& queue(const session& s) { return s.dns ? dns_queue_ : queue_; }
+    std::list<connection_id>& queue(const session& s)
+    {
+        return s.dns ? dns_queue_ : queue_;
+    }
+
     [[nodiscard]] std::chrono::milliseconds timeout(const session& s) const
     {
         return s.dns ? config_.dns_idle_timeout : config_.idle_timeout;
     }
+
     void touch(connection_id id, session& s, time_point now);
     closed erase(connection_id id);
     [[nodiscard]] std::optional<connection_id> oldest() const;

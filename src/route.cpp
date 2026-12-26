@@ -15,8 +15,8 @@ std::uint8_t max_length(ip_version version) noexcept
 
 bool covers(const ip_prefix& outer, const ip_prefix& inner) noexcept
 {
-    return outer.address.version == inner.address.version && outer.length <= inner.length &&
-           outer.contains(inner.address);
+    return outer.address.version == inner.address.version && outer.length <= inner.length
+           && outer.contains(inner.address);
 }
 
 /// The two halves of a prefix one bit longer.
@@ -63,13 +63,17 @@ std::vector<ip_prefix> normalize(std::span<const ip_prefix> prefixes)
         list.push_back(prefix.network());
     }
     // Shorter prefixes first within one address, so a covering prefix precedes what it covers.
-    std::ranges::sort(list, [](const ip_prefix& a, const ip_prefix& b) {
-        if (a.address != b.address)
+    std::ranges::sort(
+        list,
+        [](const ip_prefix& a, const ip_prefix& b)
         {
-            return a.address < b.address;
+            if (a.address != b.address)
+            {
+                return a.address < b.address;
+            }
+            return a.length < b.length;
         }
-        return a.length < b.length;
-    });
+    );
     std::vector<ip_prefix> out;
     for (const auto& prefix : list)
     {

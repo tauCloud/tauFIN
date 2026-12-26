@@ -10,15 +10,16 @@
 
 #include "route_impl.hpp"
 
-#include <winsock2.h>
-#include <ws2ipdef.h>
-#include <ws2tcpip.h>
-#include <windows.h>
-#include <iphlpapi.h>
-#include <netioapi.h>
-
 #include <cstring>
 #include <limits>
+
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <iphlpapi.h>
+#include <windows.h>
+
+#include <netioapi.h>
+#include <ws2ipdef.h>
 
 namespace tau::tun
 {
@@ -144,18 +145,29 @@ std::error_code bind_to_interface(native_socket socket, ip_version family, std::
     const DWORD v6_index = interface_index;
     if (family == ip_version::v6)
     {
-        if (::setsockopt(handle, IPPROTO_IPV6, IPV6_UNICAST_IF, reinterpret_cast<const char*>(&v6_index),
-                         sizeof(v6_index)) == SOCKET_ERROR)
+        if (::setsockopt(
+                handle,
+                IPPROTO_IPV6,
+                IPV6_UNICAST_IF,
+                reinterpret_cast<const char*>(&v6_index),
+                sizeof(v6_index)
+            )
+            == SOCKET_ERROR)
         {
             return win32_error(static_cast<DWORD>(::WSAGetLastError()));
         }
         // Dual-stack sockets: best effort.
-        (void)::setsockopt(handle, IPPROTO_IP, IP_UNICAST_IF, reinterpret_cast<const char*>(&v4_index),
-                           sizeof(v4_index));
+        (void)::setsockopt(
+            handle,
+            IPPROTO_IP,
+            IP_UNICAST_IF,
+            reinterpret_cast<const char*>(&v4_index),
+            sizeof(v4_index)
+        );
         return {};
     }
-    if (::setsockopt(handle, IPPROTO_IP, IP_UNICAST_IF, reinterpret_cast<const char*>(&v4_index),
-                     sizeof(v4_index)) == SOCKET_ERROR)
+    if (::setsockopt(handle, IPPROTO_IP, IP_UNICAST_IF, reinterpret_cast<const char*>(&v4_index), sizeof(v4_index))
+        == SOCKET_ERROR)
     {
         return win32_error(static_cast<DWORD>(::WSAGetLastError()));
     }
@@ -202,8 +214,7 @@ std::expected<std::unique_ptr<route_monitor::implementation>, std::error_code> c
     }
     impl->route_notification = notification;
     notification = nullptr;
-    if (const auto status =
-            ::NotifyIpInterfaceChange(AF_UNSPEC, on_interface_change, impl.get(), FALSE, &notification);
+    if (const auto status = ::NotifyIpInterfaceChange(AF_UNSPEC, on_interface_change, impl.get(), FALSE, &notification);
         status != NO_ERROR)
     {
         return std::unexpected(win32_error(status));

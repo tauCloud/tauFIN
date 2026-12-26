@@ -14,9 +14,6 @@
 // Each direction also reports where the time went: the stack thread's CPU use and packets per wakeup, the
 // kernel socket's own view of the connection (congestion window, retransmissions, RTT; Linux and macOS), and
 // the device's error and drop counters (macOS and FreeBSD).
-#include <tau/tun/device.hpp>
-#include <tau/tun/stack.hpp>
-
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -32,6 +29,9 @@
 #include <thread>
 #include <vector>
 
+#include <tau/tun/device.hpp>
+#include <tau/tun/stack.hpp>
+
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -44,6 +44,7 @@
 #include <windows.h>
 using socket_type = SOCKET;
 constexpr socket_type bad_socket = INVALID_SOCKET;
+
 void close_socket(socket_type s)
 {
     ::closesocket(s);
@@ -63,6 +64,7 @@ void close_socket(socket_type s)
 #endif
 using socket_type = int;
 constexpr socket_type bad_socket = -1;
+
 void close_socket(socket_type s)
 {
     ::close(s);
@@ -96,22 +98,31 @@ std::uint64_t thread_cpu_ns()
 struct activity
 {
     std::atomic<std::uint64_t> cpu_ns{0};
-    std::atomic<std::uint64_t> wakeups{0};      // loop iterations that read at least one packet
+    std::atomic<std::uint64_t> wakeups{0}; // loop iterations that read at least one packet
     std::atomic<std::uint64_t> packets_read{0};
     std::atomic<std::uint64_t> packets_written{0};
-    std::atomic<std::uint64_t> read_ns{0};  // wall time inside device reads
-    std::atomic<std::uint64_t> input_ns{0}; // wall time inside stack input
-    std::atomic<std::uint64_t> write_ns{0}; // wall time inside device writes, waits for room included
+    std::atomic<std::uint64_t> read_ns{0};    // wall time inside device reads
+    std::atomic<std::uint64_t> input_ns{0};   // wall time inside stack input
+    std::atomic<std::uint64_t> write_ns{0};   // wall time inside device writes, waits for room included
     std::atomic<std::uint64_t> write_full{0}; // writes refused because the device queue was full
 
     struct snapshot
     {
         std::uint64_t cpu_ns, wakeups, packets_read, packets_written, read_ns, input_ns, write_ns, write_full;
     };
+
     snapshot take() const
     {
-        return {cpu_ns.load(), wakeups.load(), packets_read.load(), packets_written.load(), read_ns.load(),
-                input_ns.load(), write_ns.load(), write_full.load()};
+        return {
+            cpu_ns.load(),
+            wakeups.load(),
+            packets_read.load(),
+            packets_written.load(),
+            read_ns.load(),
+            input_ns.load(),
+            write_ns.load(),
+            write_full.load()
+        };
     }
 };
 
@@ -132,24 +143,34 @@ tcp_view query_tcp(socket_type s)
     socklen_t length = sizeof(info);
     if (::getsockopt(s, IPPROTO_TCP, TCP_CONNECTION_INFO, &info, &length) == 0)
     {
-        view = {true, info.tcpi_snd_cwnd, info.tcpi_snd_ssthresh, info.tcpi_snd_wnd, info.tcpi_srtt * 1000ull,
-                info.tcpi_rttvar * 1000ull, info.tcpi_txpackets, info.tcpi_txretransmitpackets,
-                info.tcpi_rxoutoforderbytes};
+        view = {
+            true,
+            info.tcpi_snd_cwnd,
+            info.tcpi_snd_ssthresh,
+            info.tcpi_snd_wnd,
+            info.tcpi_srtt * 1000ull,
+            info.tcpi_rttvar * 1000ull,
+            info.tcpi_txpackets,
+            info.tcpi_txretransmitpackets,
+            info.tcpi_rxoutoforderbytes
+        };
     }
 #elif defined(__linux__)
     tcp_info info{};
     socklen_t length = sizeof(info);
     if (::getsockopt(s, IPPROTO_TCP, TCP_INFO, &info, &length) == 0)
     {
-        view = {true,
-                std::uint64_t{info.tcpi_snd_cwnd} * info.tcpi_snd_mss,
-                info.tcpi_snd_ssthresh >= 0x7fffffffu ? 0 : std::uint64_t{info.tcpi_snd_ssthresh} * info.tcpi_snd_mss,
-                0,
-                info.tcpi_rtt,
-                info.tcpi_rttvar,
-                0, // glibc's tcp_info stops before tcpi_segs_out
-                info.tcpi_total_retrans,
-                0};
+        view = {
+            true,
+            std::uint64_t{info.tcpi_snd_cwnd} * info.tcpi_snd_mss,
+            info.tcpi_snd_ssthresh >= 0x7fffffffu ? 0 : std::uint64_t{info.tcpi_snd_ssthresh} * info.tcpi_snd_mss,
+            0,
+            info.tcpi_rtt,
+            info.tcpi_rttvar,
+            0, // glibc's tcp_info stops before tcpi_segs_out
+            info.tcpi_total_retrans,
+            0
+        };
     }
 #else
     (void)s;
@@ -213,48 +234,77 @@ interface_counters query_interface([[maybe_unused]] const std::string& name)
     return counters;
 }
 
-void report(const char* direction, std::chrono::steady_clock::duration elapsed, const activity::snapshot& before,
-            const activity::snapshot& after, const tcp_view& tcp, const cwnd_trace* trace,
-            const interface_counters& if_before, const interface_counters& if_after)
+void report(
+    const char* direction,
+    std::chrono::steady_clock::duration elapsed,
+    const activity::snapshot& before,
+    const activity::snapshot& after,
+    const tcp_view& tcp,
+    const cwnd_trace* trace,
+    const interface_counters& if_before,
+    const interface_counters& if_after
+)
 {
     const double seconds = std::chrono::duration<double>(elapsed).count();
     const auto wakeups = after.wakeups - before.wakeups;
     const auto read = after.packets_read - before.packets_read;
-    const auto per_packet = [&](std::uint64_t ns) { return read ? static_cast<double>(ns) / static_cast<double>(read) : 0.0; };
-    std::printf("  %s: stack thread CPU %.0f%%, %llu packets read in %llu wakeups (%.1f each), %llu written; "
-                "per packet read %.2f us, stack input %.2f us\n",
-                direction, static_cast<double>(after.cpu_ns - before.cpu_ns) / 1e9 / seconds * 100,
-                static_cast<unsigned long long>(read), static_cast<unsigned long long>(wakeups),
-                wakeups ? static_cast<double>(read) / static_cast<double>(wakeups) : 0.0,
-                static_cast<unsigned long long>(after.packets_written - before.packets_written),
-                per_packet(after.read_ns - before.read_ns) / 1000, per_packet(after.input_ns - before.input_ns) / 1000);
+    const auto per_packet = [&](std::uint64_t ns)
+    { return read ? static_cast<double>(ns) / static_cast<double>(read) : 0.0; };
+    std::printf(
+        "  %s: stack thread CPU %.0f%%, %llu packets read in %llu wakeups (%.1f each), %llu written; "
+        "per packet read %.2f us, stack input %.2f us\n",
+        direction,
+        static_cast<double>(after.cpu_ns - before.cpu_ns) / 1e9 / seconds * 100,
+        static_cast<unsigned long long>(read),
+        static_cast<unsigned long long>(wakeups),
+        wakeups ? static_cast<double>(read) / static_cast<double>(wakeups) : 0.0,
+        static_cast<unsigned long long>(after.packets_written - before.packets_written),
+        per_packet(after.read_ns - before.read_ns) / 1000,
+        per_packet(after.input_ns - before.input_ns) / 1000
+    );
     const auto written = after.packets_written - before.packets_written;
-    std::printf("  %s: per packet written %.2f us, device queue full %llu times\n", direction,
-                written ? static_cast<double>(after.write_ns - before.write_ns) / static_cast<double>(written) / 1000 : 0.0,
-                static_cast<unsigned long long>(after.write_full - before.write_full));
+    std::printf(
+        "  %s: per packet written %.2f us, device queue full %llu times\n",
+        direction,
+        written ? static_cast<double>(after.write_ns - before.write_ns) / static_cast<double>(written) / 1000 : 0.0,
+        static_cast<unsigned long long>(after.write_full - before.write_full)
+    );
     if (tcp.valid)
     {
-        std::printf("  %s: kernel TCP %llu packets, %llu retransmitted, srtt %llu us (var %llu), cwnd %llu "
-                    "ssthresh %llu snd_wnd %llu, out-of-order received %llu bytes\n",
-                    direction, static_cast<unsigned long long>(tcp.packets),
-                    static_cast<unsigned long long>(tcp.retransmitted), static_cast<unsigned long long>(tcp.srtt_us),
-                    static_cast<unsigned long long>(tcp.rttvar_us), static_cast<unsigned long long>(tcp.cwnd),
-                    static_cast<unsigned long long>(tcp.ssthresh), static_cast<unsigned long long>(tcp.send_window),
-                    static_cast<unsigned long long>(tcp.out_of_order_bytes));
+        std::printf(
+            "  %s: kernel TCP %llu packets, %llu retransmitted, srtt %llu us (var %llu), cwnd %llu "
+            "ssthresh %llu snd_wnd %llu, out-of-order received %llu bytes\n",
+            direction,
+            static_cast<unsigned long long>(tcp.packets),
+            static_cast<unsigned long long>(tcp.retransmitted),
+            static_cast<unsigned long long>(tcp.srtt_us),
+            static_cast<unsigned long long>(tcp.rttvar_us),
+            static_cast<unsigned long long>(tcp.cwnd),
+            static_cast<unsigned long long>(tcp.ssthresh),
+            static_cast<unsigned long long>(tcp.send_window),
+            static_cast<unsigned long long>(tcp.out_of_order_bytes)
+        );
     }
     if (trace && trace->samples)
     {
-        std::printf("  %s: cwnd over the transfer min %llu avg %llu max %llu bytes (%llu samples)\n", direction,
-                    static_cast<unsigned long long>(trace->min),
-                    static_cast<unsigned long long>(trace->sum / trace->samples),
-                    static_cast<unsigned long long>(trace->max), static_cast<unsigned long long>(trace->samples));
+        std::printf(
+            "  %s: cwnd over the transfer min %llu avg %llu max %llu bytes (%llu samples)\n",
+            direction,
+            static_cast<unsigned long long>(trace->min),
+            static_cast<unsigned long long>(trace->sum / trace->samples),
+            static_cast<unsigned long long>(trace->max),
+            static_cast<unsigned long long>(trace->samples)
+        );
     }
     if (if_before.valid && if_after.valid)
     {
-        std::printf("  %s: interface input errors %llu, output errors %llu, input drops %llu\n", direction,
-                    static_cast<unsigned long long>(if_after.input_errors - if_before.input_errors),
-                    static_cast<unsigned long long>(if_after.output_errors - if_before.output_errors),
-                    static_cast<unsigned long long>(if_after.input_drops - if_before.input_drops));
+        std::printf(
+            "  %s: interface input errors %llu, output errors %llu, input drops %llu\n",
+            direction,
+            static_cast<unsigned long long>(if_after.input_errors - if_before.input_errors),
+            static_cast<unsigned long long>(if_after.output_errors - if_before.output_errors),
+            static_cast<unsigned long long>(if_after.input_drops - if_before.input_drops)
+        );
     }
 }
 
@@ -284,15 +334,21 @@ struct sender_trace
         {
             return;
         }
-        std::printf("  download: stack TCP cwnd avg %llu max %u, in flight avg %llu max %u, peer window avg %llu min "
-                    "%u; srtt %lld us (var %lld), %llu segments, %llu retransmitted, ssthresh %s\n",
-                    static_cast<unsigned long long>(cwnd_sum / samples), cwnd_max,
-                    static_cast<unsigned long long>(flight_sum / samples), flight_max,
-                    static_cast<unsigned long long>(window_sum / samples), window_min,
-                    static_cast<long long>(last->srtt.count()), static_cast<long long>(last->rttvar.count()),
-                    static_cast<unsigned long long>(last->segments_sent),
-                    static_cast<unsigned long long>(last->retransmissions),
-                    last->ssthresh ? std::to_string(*last->ssthresh).c_str() : "none");
+        std::printf(
+            "  download: stack TCP cwnd avg %llu max %u, in flight avg %llu max %u, peer window avg %llu min "
+            "%u; srtt %lld us (var %lld), %llu segments, %llu retransmitted, ssthresh %s\n",
+            static_cast<unsigned long long>(cwnd_sum / samples),
+            cwnd_max,
+            static_cast<unsigned long long>(flight_sum / samples),
+            flight_max,
+            static_cast<unsigned long long>(window_sum / samples),
+            window_min,
+            static_cast<long long>(last->srtt.count()),
+            static_cast<long long>(last->rttvar.count()),
+            static_cast<unsigned long long>(last->segments_sent),
+            static_cast<unsigned long long>(last->retransmissions),
+            last->ssthresh ? std::to_string(*last->ssthresh).c_str() : "none"
+        );
     }
 };
 
@@ -308,6 +364,7 @@ public:
         , thread_([this] { run(); })
     {
     }
+
     ~service()
     {
         stop_ = true;
@@ -345,7 +402,8 @@ private:
     {
         while (sender_ && sent_ < total_)
         {
-            const auto n = stack_.tcp_send(*sender_, std::span(chunk_).first(std::min(chunk_.size(), total_ - sent_)), now);
+            const auto n =
+                stack_.tcp_send(*sender_, std::span(chunk_).first(std::min(chunk_.size(), total_ - sent_)), now);
             if (n == 0)
             {
                 return;
@@ -392,7 +450,8 @@ private:
                     break;
                 }
                 stack_.input(std::span(buffer).first(*read), now);
-                input_ns += static_cast<std::uint64_t>(std::chrono::nanoseconds(std::chrono::steady_clock::now() - t1).count());
+                input_ns +=
+                    static_cast<std::uint64_t>(std::chrono::nanoseconds(std::chrono::steady_clock::now() - t1).count());
             }
             stats_.read_ns.fetch_add(read_ns, std::memory_order_relaxed);
             stats_.input_ns.fetch_add(input_ns, std::memory_order_relaxed);
@@ -406,29 +465,30 @@ private:
             {
                 switch (event->type)
                 {
-                case stack_event::kind::tcp_established:
-                    if (event->destination.port == download_port)
-                    {
-                        sender_ = event->connection;
+                    case stack_event::kind::tcp_established:
+                        if (event->destination.port == download_port)
+                        {
+                            sender_ = event->connection;
+                            pump(now);
+                        }
+                        break;
+                    case stack_event::kind::tcp_writable:
                         pump(now);
-                    }
-                    break;
-                case stack_event::kind::tcp_writable:
-                    pump(now);
-                    break;
-                case stack_event::kind::tcp_readable: {
-                    std::array<std::byte, 65536> sink{};
-                    while (stack_.tcp_receive(event->connection, sink, now) > 0)
+                        break;
+                    case stack_event::kind::tcp_readable:
                     {
+                        std::array<std::byte, 65536> sink{};
+                        while (stack_.tcp_receive(event->connection, sink, now) > 0)
+                        {
+                        }
+                        if (stack_.tcp_eof(event->connection))
+                        {
+                            stack_.tcp_close(event->connection, now);
+                        }
+                        break;
                     }
-                    if (stack_.tcp_eof(event->connection))
-                    {
-                        stack_.tcp_close(event->connection, now);
-                    }
-                    break;
-                }
-                default:
-                    break;
+                    default:
+                        break;
                 }
             }
             pump(now);
@@ -463,9 +523,12 @@ private:
             }
             if (!views.empty())
             {
-                stats_.write_ns.fetch_add(static_cast<std::uint64_t>(std::chrono::nanoseconds(
-                                              std::chrono::steady_clock::now() - write_start).count()),
-                                          std::memory_order_relaxed);
+                stats_.write_ns.fetch_add(
+                    static_cast<std::uint64_t>(
+                        std::chrono::nanoseconds(std::chrono::steady_clock::now() - write_start).count()
+                    ),
+                    std::memory_order_relaxed
+                );
             }
             stats_.packets_written.fetch_add(written, std::memory_order_relaxed);
             for (auto& packet : outgoing)
@@ -503,8 +566,13 @@ socket_type connect_to(std::uint16_t port, int socket_buffer)
         {
             for (int option : {SO_SNDBUF, SO_RCVBUF})
             {
-                (void)::setsockopt(s, SOL_SOCKET, option, reinterpret_cast<const char*>(&socket_buffer),
-                                   sizeof(socket_buffer));
+                (void)::setsockopt(
+                    s,
+                    SOL_SOCKET,
+                    option,
+                    reinterpret_cast<const char*>(&socket_buffer),
+                    sizeof(socket_buffer)
+                );
             }
         }
         if (::connect(s, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) == 0)
@@ -576,8 +644,14 @@ int main(int argc, char** argv)
     if (utun_pending > 0)
     {
         const auto pending = static_cast<std::uint32_t>(utun_pending);
-        if (::setsockopt(dev->wait_handle(), 2 /* SYSPROTO_CONTROL */, 16 /* UTUN_OPT_MAX_PENDING_PACKETS */, &pending,
-                         sizeof(pending)) != 0)
+        if (::setsockopt(
+                dev->wait_handle(),
+                2 /* SYSPROTO_CONTROL */,
+                16 /* UTUN_OPT_MAX_PENDING_PACKETS */,
+                &pending,
+                sizeof(pending)
+            )
+            != 0)
         {
             std::perror("UTUN_OPT_MAX_PENDING_PACKETS");
         }
@@ -653,16 +727,24 @@ int main(int argc, char** argv)
         }
         const auto stats = dev->statistics();
         if (socket_buffer > 0)
-    {
-        std::printf("socket buffers %d KiB\n", socket_buffer / 1024);
-    }
-    std::printf("%s, MTU %u, offload %s: upload %zu MiB in %.2f s = %.2f Gbit/s; download %zu MiB in %.2f s = "
-                    "%.2f Gbit/s; TSO reads %llu, merged writes %llu\n",
-                    dev->name().c_str(), dev->mtu(), stats.offload ? "on" : "off", sent >> 20,
-                    std::chrono::duration<double>(upload).count(), gbits(sent, upload), received >> 20,
-                    std::chrono::duration<double>(download).count(), gbits(received, download),
-                    static_cast<unsigned long long>(stats.offload_reads),
-                    static_cast<unsigned long long>(stats.offload_writes));
+        {
+            std::printf("socket buffers %d KiB\n", socket_buffer / 1024);
+        }
+        std::printf(
+            "%s, MTU %u, offload %s: upload %zu MiB in %.2f s = %.2f Gbit/s; download %zu MiB in %.2f s = "
+            "%.2f Gbit/s; TSO reads %llu, merged writes %llu\n",
+            dev->name().c_str(),
+            dev->mtu(),
+            stats.offload ? "on" : "off",
+            sent >> 20,
+            std::chrono::duration<double>(upload).count(),
+            gbits(sent, upload),
+            received >> 20,
+            std::chrono::duration<double>(download).count(),
+            gbits(received, download),
+            static_cast<unsigned long long>(stats.offload_reads),
+            static_cast<unsigned long long>(stats.offload_writes)
+        );
         report("upload", upload, stats_up, stats_up_end, tcp_up, &trace, if_up, if_up_end);
         report("download", download, stats_down, stats_down_end, tcp_down, nullptr, if_down, if_down_end);
         stack_side.trace().print();

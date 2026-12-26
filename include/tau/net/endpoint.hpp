@@ -44,7 +44,11 @@ struct destination
     tau::net::host host;
     std::uint16_t port = 0;
 
-    [[nodiscard]] bool is_domain() const noexcept { return std::holds_alternative<std::string>(host); }
+    [[nodiscard]] bool is_domain() const noexcept
+    {
+        return std::holds_alternative<std::string>(host);
+    }
+
     /// "1.2.3.4:443", "[2001:db8::1]:443" or "example.com:443".
     [[nodiscard]] std::string to_string() const;
 

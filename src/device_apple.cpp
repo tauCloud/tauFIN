@@ -1,28 +1,30 @@
 // macOS utun devices (kernel control socket) and the iOS/macOS Network Extension descriptor lookup.
 #if defined(__APPLE__)
 
-#include <TargetConditionals.h>
-
 #include "device_impl.hpp"
 
 #include <algorithm>
 #include <cerrno>
-#include <memory>
 #include <cstring>
+#include <memory>
+
 #include <fcntl.h>
 #include <net/if.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include <TargetConditionals.h>
+
 #if TARGET_OS_OSX
 #include "bsd_route.hpp"
 
 #include <net/if_utun.h>
 #include <netinet/in.h>
-#include <netinet6/in6_var.h>
 #include <sys/kern_control.h>
 #include <sys/sys_domain.h>
+
+#include <netinet6/in6_var.h>
 #endif
 
 namespace tau::tun
@@ -72,7 +74,8 @@ std::error_code add_address(const std::string& name, const ip_prefix& prefix)
         }
         ifaliasreq request{};
         std::strncpy(request.ifra_name, name.c_str(), IFNAMSIZ - 1);
-        auto set = [&](sockaddr& target, const std::array<std::uint8_t, 16>& bytes) {
+        auto set = [&](sockaddr& target, const std::array<std::uint8_t, 16>& bytes)
+        {
             auto* in = reinterpret_cast<sockaddr_in*>(&target);
             in->sin_len = sizeof(sockaddr_in);
             in->sin_family = AF_INET;
@@ -126,8 +129,13 @@ struct egress_pins
     {
         for (const auto& [version, route] : owned)
         {
-            (void)detail::route_request(RTM_DELETE, ip_prefix{ip_address{version, {}}, 0}, route.index,
-                                        route.gateway ? &*route.gateway : nullptr, true);
+            (void)detail::route_request(
+                RTM_DELETE,
+                ip_prefix{ip_address{version, {}}, 0},
+                route.index,
+                route.gateway ? &*route.gateway : nullptr,
+                true
+            );
         }
         owned.clear();
     }
@@ -143,8 +151,13 @@ struct egress_pins
                 continue; // no network for this family right now
             }
             const ip_prefix everything{ip_address{version, {}}, 0};
-            const auto error = detail::route_request(RTM_ADD, everything, route->index,
-                                                     route->gateway ? &*route->gateway : nullptr, true);
+            const auto error = detail::route_request(
+                RTM_ADD,
+                everything,
+                route->index,
+                route->gateway ? &*route->gateway : nullptr,
+                true
+            );
             if (!error)
             {
                 owned.emplace_back(version, *route);
@@ -174,7 +187,8 @@ std::expected<implementation_ptr, std::error_code> create_device(const device_co
     impl->handle = fd;
     impl->packet_framing = framing::address_family;
     impl->mtu = config.mtu;
-    auto fail = [&](std::error_code error) -> std::expected<implementation_ptr, std::error_code> {
+    auto fail = [&](std::error_code error) -> std::expected<implementation_ptr, std::error_code>
+    {
         close_device(*impl);
         return std::unexpected(error);
     };
@@ -253,9 +267,12 @@ std::expected<implementation_ptr, std::error_code> create_device(const device_co
     }
     impl->on_close = [pins] { pins->remove(); };
     impl->egress_update = [pins] { return pins->update(); };
-    impl->route_change = [index = impl->index, pins](const std::vector<ip_prefix>& add,
-                                                     const std::vector<ip_prefix>& remove,
-                                                     const std::vector<ip_prefix>& all) -> std::error_code {
+    impl->route_change = [index = impl->index, pins](
+                             const std::vector<ip_prefix>& add,
+                             const std::vector<ip_prefix>& remove,
+                             const std::vector<ip_prefix>& all
+                         ) -> std::error_code
+    {
         if (auto error = detail::change_interface_routes(index, add, remove))
         {
             return error;
@@ -273,7 +290,8 @@ std::expected<implementation_ptr, std::error_code> create_device(const device_co
             return {};
         }
         pins->families = std::move(families);
-        return pins->update(); // pin the egress interface for a family that gained routes, drop it for one that lost them
+        return pins
+            ->update(); // pin the egress interface for a family that gained routes, drop it for one that lost them
     };
     if (auto error = pins->update())
     {
@@ -294,8 +312,8 @@ std::optional<int> device::find_utun_descriptor()
     {
         char name[IFNAMSIZ] = {};
         socklen_t length = sizeof(name);
-        if (::getsockopt(fd, sysproto_control, utun_opt_ifname, name, &length) == 0 &&
-            std::strncmp(name, "utun", 4) == 0)
+        if (::getsockopt(fd, sysproto_control, utun_opt_ifname, name, &length) == 0
+            && std::strncmp(name, "utun", 4) == 0)
         {
             return fd;
         }

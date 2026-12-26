@@ -11,14 +11,15 @@
 
 #include "device_impl.hpp"
 
-#include <winsock2.h>
-#include <ws2ipdef.h>
-#include <windows.h>
-#include <iphlpapi.h>
-#include <netioapi.h>
-
 #include <cstring>
 #include <mutex>
+
+#include <winsock2.h>
+#include <iphlpapi.h>
+#include <windows.h>
+
+#include <netioapi.h>
+#include <ws2ipdef.h>
 
 namespace tau::tun
 {
@@ -64,32 +65,39 @@ const wintun_api* load_wintun(std::error_code& error)
     static wintun_api api;
     static std::error_code load_error;
     static std::once_flag once;
-    std::call_once(once, [] {
-        api.module = ::LoadLibraryExW(L"wintun.dll", nullptr,
-                                      LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
-        if (!api.module)
+    std::call_once(
+        once,
+        []
         {
-            load_error = win32_error();
-            return;
+            api.module = ::LoadLibraryExW(
+                L"wintun.dll",
+                nullptr,
+                LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32
+            );
+            if (!api.module)
+            {
+                load_error = win32_error();
+                return;
+            }
+            const bool ok = resolve(api.module, api.create_adapter, "WintunCreateAdapter")
+                            && resolve(api.module, api.open_adapter, "WintunOpenAdapter")
+                            && resolve(api.module, api.close_adapter, "WintunCloseAdapter")
+                            && resolve(api.module, api.get_adapter_luid, "WintunGetAdapterLUID")
+                            && resolve(api.module, api.start_session, "WintunStartSession")
+                            && resolve(api.module, api.end_session, "WintunEndSession")
+                            && resolve(api.module, api.get_read_wait_event, "WintunGetReadWaitEvent")
+                            && resolve(api.module, api.receive_packet, "WintunReceivePacket")
+                            && resolve(api.module, api.release_receive_packet, "WintunReleaseReceivePacket")
+                            && resolve(api.module, api.allocate_send_packet, "WintunAllocateSendPacket")
+                            && resolve(api.module, api.send_packet, "WintunSendPacket");
+            if (!ok)
+            {
+                load_error = win32_error(ERROR_PROC_NOT_FOUND);
+                ::FreeLibrary(api.module);
+                api.module = nullptr;
+            }
         }
-        const bool ok = resolve(api.module, api.create_adapter, "WintunCreateAdapter") &&
-                        resolve(api.module, api.open_adapter, "WintunOpenAdapter") &&
-                        resolve(api.module, api.close_adapter, "WintunCloseAdapter") &&
-                        resolve(api.module, api.get_adapter_luid, "WintunGetAdapterLUID") &&
-                        resolve(api.module, api.start_session, "WintunStartSession") &&
-                        resolve(api.module, api.end_session, "WintunEndSession") &&
-                        resolve(api.module, api.get_read_wait_event, "WintunGetReadWaitEvent") &&
-                        resolve(api.module, api.receive_packet, "WintunReceivePacket") &&
-                        resolve(api.module, api.release_receive_packet, "WintunReleaseReceivePacket") &&
-                        resolve(api.module, api.allocate_send_packet, "WintunAllocateSendPacket") &&
-                        resolve(api.module, api.send_packet, "WintunSendPacket");
-        if (!ok)
-        {
-            load_error = win32_error(ERROR_PROC_NOT_FOUND);
-            ::FreeLibrary(api.module);
-            api.module = nullptr;
-        }
-    });
+    );
     error = load_error;
     return api.module ? &api : nullptr;
 }
@@ -219,8 +227,11 @@ std::error_code configure(const device_config& config, const NET_LUID& luid)
 }
 
 // device::set_routes(): add first, then remove.
-std::error_code update_routes(const NET_LUID& luid, const std::vector<ip_prefix>& add,
-                              const std::vector<ip_prefix>& remove)
+std::error_code update_routes(
+    const NET_LUID& luid,
+    const std::vector<ip_prefix>& add,
+    const std::vector<ip_prefix>& remove
+)
 {
     for (const auto& prefix : add)
     {
@@ -290,8 +301,9 @@ std::expected<implementation_ptr, std::error_code> create_device(const device_co
     {
         impl->index = index;
     }
-    impl->route_change = [luid](const std::vector<ip_prefix>& add, const std::vector<ip_prefix>& remove,
-                                const std::vector<ip_prefix>&) { return update_routes(luid, add, remove); };
+    impl->route_change =
+        [luid](const std::vector<ip_prefix>& add, const std::vector<ip_prefix>& remove, const std::vector<ip_prefix>&)
+    { return update_routes(luid, add, remove); };
     return impl;
 }
 
@@ -339,8 +351,10 @@ std::expected<void, std::error_code> write_packet(device::implementation& impl, 
     return {};
 }
 
-std::expected<std::size_t, std::error_code> write_packets(device::implementation& impl,
-                                                          std::span<const std::span<const std::byte>> packets)
+std::expected<std::size_t, std::error_code> write_packets(
+    device::implementation& impl,
+    std::span<const std::span<const std::byte>> packets
+)
 {
     std::size_t written = 0;
     for (const auto& packet : packets)

@@ -4,9 +4,6 @@
 #include "reassembly.hpp"
 #include "udp_sessions.hpp"
 
-#include <tau/tun/packet.hpp>
-#include <tau/tun/stack.hpp>
-
 #include <algorithm>
 #include <cassert>
 #include <cstring>
@@ -14,6 +11,9 @@
 #include <limits>
 #include <random>
 #include <unordered_map>
+
+#include <tau/tun/packet.hpp>
+#include <tau/tun/stack.hpp>
 
 namespace tau::tun
 {
@@ -27,14 +27,17 @@ bool seq_lt(std::uint32_t a, std::uint32_t b) noexcept
 {
     return static_cast<std::int32_t>(a - b) < 0;
 }
+
 bool seq_le(std::uint32_t a, std::uint32_t b) noexcept
 {
     return static_cast<std::int32_t>(a - b) <= 0;
 }
+
 bool seq_gt(std::uint32_t a, std::uint32_t b) noexcept
 {
     return seq_lt(b, a);
 }
+
 bool seq_ge(std::uint32_t a, std::uint32_t b) noexcept
 {
     return seq_le(b, a);
@@ -103,7 +106,7 @@ struct connection
     detail::byte_ring receive_buffer;
     std::vector<ooo_segment> out_of_order; // sorted by seq, non-overlapping not guaranteed
     std::size_t out_of_order_bytes = 0;
-    std::uint32_t last_out_of_order = 0; // start of the most recent out-of-order arrival (first SACK block)
+    std::uint32_t last_out_of_order = 0;     // start of the most recent out-of-order arrival (first SACK block)
     std::optional<std::uint32_t> remote_fin; // sequence number of a FIN not yet reached
     bool fin_received = false;
     std::uint32_t advertised_window = 0;
@@ -134,6 +137,7 @@ struct connection
     unsigned dup_acks = 0;
     bool in_recovery = false;
     std::uint32_t recover = 0;
+
     // What a congestion event changed, kept until the retransmitted data is acknowledged: if that ACK echoes
     // the original's timestamp, the retransmission was spurious and this is restored (Eifel).
     struct undo_state
@@ -144,6 +148,7 @@ struct connection
         std::uint32_t tsval; // TSval of the first retransmission
         std::uint32_t seq;   // its sequence number (SND.UNA at the event)
     };
+
     std::optional<undo_state> undo;
 
     // Acknowledgement and event bookkeeping.
@@ -155,8 +160,8 @@ struct connection
     [[nodiscard]] std::optional<time_point> earliest_deadline() const noexcept
     {
         std::optional<time_point> earliest;
-        for (const auto& deadline : {rto_deadline, persist_deadline, delayed_ack_deadline, state_deadline,
-                                     keepalive_deadline})
+        for (const auto& deadline :
+             {rto_deadline, persist_deadline, delayed_ack_deadline, state_deadline, keepalive_deadline})
         {
             if (deadline && (!earliest || *deadline < *earliest))
             {
@@ -165,17 +170,27 @@ struct connection
         }
         return earliest;
     }
+
     [[nodiscard]] bool synchronized() const noexcept
     {
-        return state != tcp_state::syn_pending && state != tcp_state::syn_sent &&
-               state != tcp_state::syn_received;
+        return state != tcp_state::syn_pending && state != tcp_state::syn_sent && state != tcp_state::syn_received;
     }
+
     [[nodiscard]] std::uint32_t fin_seq() const noexcept
     {
         return send_base + static_cast<std::uint32_t>(send_buffer.size());
     }
-    [[nodiscard]] bool fin_sent() const noexcept { return fin_requested && seq_gt(snd_max, fin_seq()); }
-    [[nodiscard]] std::uint32_t flight() const noexcept { return snd_nxt - snd_una; }
+
+    [[nodiscard]] bool fin_sent() const noexcept
+    {
+        return fin_requested && seq_gt(snd_max, fin_seq());
+    }
+
+    [[nodiscard]] std::uint32_t flight() const noexcept
+    {
+        return snd_nxt - snd_una;
+    }
+
     [[nodiscard]] std::uint32_t sacked_bytes() const noexcept
     {
         std::uint32_t total = 0;
@@ -185,10 +200,10 @@ struct connection
         }
         return total;
     }
+
     [[nodiscard]] bool can_receive_data() const noexcept
     {
-        return state == tcp_state::established || state == tcp_state::fin_wait_1 ||
-               state == tcp_state::fin_wait_2;
+        return state == tcp_state::established || state == tcp_state::fin_wait_1 || state == tcp_state::fin_wait_2;
     }
 };
 
@@ -226,7 +241,7 @@ struct stack::implementation
     detail::udp_sessions udp;
     std::vector<detail::udp_sessions::closed> udp_closed; // scratch for expiry and eviction
     std::uint32_t next_fragment_id = 0;
-    time_point clock{}; // the latest time any entry point was given; TSval source
+    time_point clock{};             // the latest time any entry point was given; TSval source
     std::vector<std::byte> scratch; // segment payload staging
     // Lazy timer heap: at most one live entry per connection (the one matching connection::scheduled). A
     // deadline that moves later keeps its old entry, which fires early, finds nothing due and re-arms; one
@@ -236,7 +251,8 @@ struct stack::implementation
     std::uint32_t timestamp_value() const
     {
         return static_cast<std::uint32_t>(
-            std::chrono::duration_cast<std::chrono::milliseconds>(clock.time_since_epoch()).count());
+            std::chrono::duration_cast<std::chrono::milliseconds>(clock.time_since_epoch()).count()
+        );
     }
 
     explicit implementation(stack_config value)
@@ -275,26 +291,26 @@ struct stack::implementation
         }
         switch (ip.protocol)
         {
-        case ip_protocol::tcp:
-            on_tcp(ip, now);
-            break;
-        case ip_protocol::udp:
-            on_udp(ip, now);
-            break;
-        case ip_protocol::icmp:
-        case ip_protocol::icmpv6:
-            if ((ip.protocol == ip_protocol::icmp) == (ip.version == ip_version::v4))
-            {
-                on_icmp(ip, now);
-            }
-            else
-            {
+            case ip_protocol::tcp:
+                on_tcp(ip, now);
+                break;
+            case ip_protocol::udp:
+                on_udp(ip, now);
+                break;
+            case ip_protocol::icmp:
+            case ip_protocol::icmpv6:
+                if ((ip.protocol == ip_protocol::icmp) == (ip.version == ip_version::v4))
+                {
+                    on_icmp(ip, now);
+                }
+                else
+                {
+                    ++stats.dropped_unsupported;
+                }
+                break;
+            default:
                 ++stats.dropped_unsupported;
-            }
-            break;
-        default:
-            ++stats.dropped_unsupported;
-            break;
+                break;
         }
     }
 
@@ -333,17 +349,20 @@ struct stack::implementation
         auto it = connections.find(id);
         return it == connections.end() ? nullptr : &it->second;
     }
+
     const connection* find(connection_id id) const
     {
         auto it = connections.find(id);
         return it == connections.end() ? nullptr : &it->second;
     }
+
     // Only handles the application still owns.
     connection* owned(connection_id id)
     {
         auto* c = find(id);
         return c && c->owned ? c : nullptr;
     }
+
     const connection* owned(connection_id id) const
     {
         const auto* c = find(id);
@@ -484,8 +503,13 @@ struct stack::implementation
 
     // ---- segment output -------------------------------------------------------------------------------------
 
-    void send_segment(connection& c, std::uint32_t seq, std::uint8_t flags, std::span<const std::byte> payload,
-                      bool syn_options = false)
+    void send_segment(
+        connection& c,
+        std::uint32_t seq,
+        std::uint8_t flags,
+        std::span<const std::byte> payload,
+        bool syn_options = false
+    )
     {
         ++c.segments_sent;
         tcp_header header;
@@ -548,9 +572,10 @@ struct stack::implementation
             }
         }
         const std::size_t limit = c.timestamps_ok ? 3 : 4;
-        auto latest = std::ranges::find_if(ranges, [&](const auto& r) {
-            return seq_le(r.first, c.last_out_of_order) && seq_lt(c.last_out_of_order, r.second);
-        });
+        auto latest = std::ranges::find_if(
+            ranges,
+            [&](const auto& r) { return seq_le(r.first, c.last_out_of_order) && seq_lt(c.last_out_of_order, r.second); }
+        );
         if (latest != ranges.end())
         {
             header.sack[header.sack_count++] = *latest;
@@ -871,8 +896,11 @@ struct stack::implementation
         }
         const auto granularity = microseconds(1000);
         c.rto = c.srtt + std::max(granularity, 4 * c.rttvar);
-        c.rto = std::clamp(c.rto, duration_cast<microseconds>(config.tcp.min_rto),
-                           duration_cast<microseconds>(config.tcp.max_rto));
+        c.rto = std::clamp(
+            c.rto,
+            duration_cast<microseconds>(config.tcp.min_rto),
+            duration_cast<microseconds>(config.tcp.max_rto)
+        );
     }
 
     // ---- state changes ------------------------------------------------------------------------------------
@@ -972,10 +1000,9 @@ struct stack::implementation
             const bool fresh_syn = seg.has(tcp_flag::syn) && !seg.has(tcp_flag::ack) && !seg.has(tcp_flag::rst);
             // A new SYN may reuse a 4-tuple in TIME-WAIT when its sequence number or (RFC 6191) its timestamp
             // shows it is newer than the old incarnation.
-            const bool newer =
-                seq_gt(seg.seq, c.rcv_nxt) ||
-                (c.timestamps_ok && seg.options.timestamps &&
-                 static_cast<std::int32_t>(seg.options.timestamps->first - c.ts_recent) > 0);
+            const bool newer = seq_gt(seg.seq, c.rcv_nxt)
+                               || (c.timestamps_ok && seg.options.timestamps
+                                   && static_cast<std::int32_t>(seg.options.timestamps->first - c.ts_recent) > 0);
             if (!(c.state == tcp_state::time_wait && fresh_syn && newer))
             {
                 const auto id = c.id;
@@ -991,8 +1018,12 @@ struct stack::implementation
         }
     }
 
-    std::optional<connection_id> on_new_flow(const ip_packet& ip, const tcp_segment& seg, const flow_key& key,
-                                             time_point now)
+    std::optional<connection_id> on_new_flow(
+        const ip_packet& ip,
+        const tcp_segment& seg,
+        const flow_key& key,
+        time_point now
+    )
     {
         if (!seg.has(tcp_flag::syn) || seg.has(tcp_flag::ack) || seg.has(tcp_flag::rst))
         {
@@ -1016,8 +1047,7 @@ struct stack::implementation
         c.send_base = c.iss + 1;
         c.snd_wnd = seg.window; // never scaled in a SYN
         c.snd_wl1 = seg.seq;
-        c.smss = std::min(seg.options.mss.value_or(ip.version == ip_version::v4 ? 536 : 1220),
-                          local_mss(ip.version));
+        c.smss = std::min(seg.options.mss.value_or(ip.version == ip_version::v4 ? 536 : 1220), local_mss(ip.version));
         if (config.tcp.window_scaling && seg.options.window_scale)
         {
             c.window_scaling = true;
@@ -1058,17 +1088,17 @@ struct stack::implementation
     {
         switch (c.state)
         {
-        case tcp_state::syn_pending:
-            if (seg.has(tcp_flag::rst))
-            {
-                finish(c, close_reason::reset);
-            }
-            return; // retransmitted SYNs wait for the application's decision
-        case tcp_state::syn_sent:
-            on_syn_sent(c, seg, now);
-            return;
-        default:
-            break;
+            case tcp_state::syn_pending:
+                if (seg.has(tcp_flag::rst))
+                {
+                    finish(c, close_reason::reset);
+                }
+                return; // retransmitted SYNs wait for the application's decision
+            case tcp_state::syn_sent:
+                on_syn_sent(c, seg, now);
+                return;
+            default:
+                break;
         }
         on_synchronized(c, seg, now);
     }
@@ -1105,8 +1135,10 @@ struct stack::implementation
         c.irs = seg.seq;
         c.rcv_nxt = seg.seq + 1;
         c.snd_una = seg.ack;
-        c.smss = std::min(seg.options.mss.value_or(c.local.address.version == ip_version::v4 ? 536 : 1220),
-                          local_mss(c.local.address.version));
+        c.smss = std::min(
+            seg.options.mss.value_or(c.local.address.version == ip_version::v4 ? 536 : 1220),
+            local_mss(c.local.address.version)
+        );
         if (c.window_scaling && seg.options.window_scale)
         {
             c.snd_wscale = std::min<std::uint8_t>(*seg.options.window_scale, 14);
@@ -1142,12 +1174,12 @@ struct stack::implementation
         // possibly from a previous wrap of the sequence space. TS.Recent untouched for 24 days is invalid
         // (5.5). Like Linux, a pure ACK that acknowledges nothing new is let through: reordered ACKs are common
         // and harmless, and dropping them would lose SACK and duplicate-ACK information.
-        if (c.timestamps_ok && seg.options.timestamps && !seg.has(tcp_flag::rst) &&
-            !timestamp_not_older(seg.options.timestamps->first, c.ts_recent) &&
-            now - c.ts_recent_time < std::chrono::days(24))
+        if (c.timestamps_ok && seg.options.timestamps && !seg.has(tcp_flag::rst)
+            && !timestamp_not_older(seg.options.timestamps->first, c.ts_recent)
+            && now - c.ts_recent_time < std::chrono::days(24))
         {
-            const bool harmless_ack = seg.sequence_length() == 0 && seg.has(tcp_flag::ack) &&
-                                      seg.ack == c.snd_una && seg.seq == c.rcv_nxt;
+            const bool harmless_ack =
+                seg.sequence_length() == 0 && seg.has(tcp_flag::ack) && seg.ack == c.snd_una && seg.seq == c.rcv_nxt;
             if (!harmless_ack)
             {
                 ++stats.tcp_paws_rejected;
@@ -1162,14 +1194,15 @@ struct stack::implementation
         bool acceptable;
         if (length == 0)
         {
-            acceptable = window == 0 ? seg.seq == c.rcv_nxt
-                                     : seq_ge(seg.seq, c.rcv_nxt) && seq_lt(seg.seq, c.rcv_nxt + window);
+            acceptable =
+                window == 0 ? seg.seq == c.rcv_nxt : seq_ge(seg.seq, c.rcv_nxt) && seq_lt(seg.seq, c.rcv_nxt + window);
         }
         else
         {
-            acceptable = window != 0 && ((seq_ge(seg.seq, c.rcv_nxt) && seq_lt(seg.seq, c.rcv_nxt + window)) ||
-                                         (seq_ge(seg.seq + length - 1, c.rcv_nxt) &&
-                                          seq_lt(seg.seq + length - 1, c.rcv_nxt + window)));
+            acceptable =
+                window != 0
+                && ((seq_ge(seg.seq, c.rcv_nxt) && seq_lt(seg.seq, c.rcv_nxt + window))
+                    || (seq_ge(seg.seq + length - 1, c.rcv_nxt) && seq_lt(seg.seq + length - 1, c.rcv_nxt + window)));
         }
         // A zero window still takes ACKs and window updates carried by the next expected segment.
         const bool zero_window_probe = !acceptable && window == 0 && seg.seq == c.rcv_nxt;
@@ -1212,8 +1245,8 @@ struct stack::implementation
         }
 
         // RFC 7323 4.3: remember the TSval to echo from segments that advance the left window edge.
-        if (c.timestamps_ok && seg.options.timestamps && seq_le(seg.seq, c.last_ack_sent) &&
-            timestamp_not_older(seg.options.timestamps->first, c.ts_recent))
+        if (c.timestamps_ok && seg.options.timestamps && seq_le(seg.seq, c.last_ack_sent)
+            && timestamp_not_older(seg.options.timestamps->first, c.ts_recent))
         {
             c.ts_recent = seg.options.timestamps->first;
             c.ts_recent_time = now;
@@ -1392,7 +1425,9 @@ struct stack::implementation
             return;
         }
         c.cwnd += std::max<std::uint32_t>(
-            1, static_cast<std::uint32_t>(static_cast<std::uint64_t>(c.smss) * c.smss / c.cwnd));
+            1,
+            static_cast<std::uint32_t>(static_cast<std::uint64_t>(c.smss) * c.smss / c.cwnd)
+        );
     }
 
     void enter_sack_recovery(connection& c)
@@ -1425,8 +1460,8 @@ struct stack::implementation
         {
             const std::uint32_t acked = seg.ack - c.snd_una;
             // Release acknowledged data (the FIN occupies one sequence number past the buffer).
-            const std::uint32_t data_acked = std::min<std::uint32_t>(
-                seg.ack - c.send_base, static_cast<std::uint32_t>(c.send_buffer.size()));
+            const std::uint32_t data_acked =
+                std::min<std::uint32_t>(seg.ack - c.send_base, static_cast<std::uint32_t>(c.send_buffer.size()));
             const bool fin_acked = c.fin_sent() && seq_ge(seg.ack, c.fin_seq() + 1);
             c.send_buffer.consume(data_acked);
             c.send_base += data_acked;
@@ -1495,34 +1530,36 @@ struct stack::implementation
             {
                 switch (c.state)
                 {
-                case tcp_state::fin_wait_1:
-                    c.state = tcp_state::fin_wait_2;
-                    if (c.app_closed)
-                    {
-                        c.state_deadline = now + config.tcp.fin_wait_2_timeout;
-                    }
-                    break;
-                case tcp_state::closing:
-                    enter_time_wait(c, now);
-                    break;
-                case tcp_state::last_ack:
-                    c.state = tcp_state::closed;
-                    c.rto_deadline.reset();
-                    c.persist_deadline.reset();
-                    c.delayed_ack_deadline.reset();
-                    c.keepalive_deadline.reset();
-                    if (!complete_if_drained(c))
-                    {
-                        return false;
-                    }
-                    break;
-                default:
-                    break;
+                    case tcp_state::fin_wait_1:
+                        c.state = tcp_state::fin_wait_2;
+                        if (c.app_closed)
+                        {
+                            c.state_deadline = now + config.tcp.fin_wait_2_timeout;
+                        }
+                        break;
+                    case tcp_state::closing:
+                        enter_time_wait(c, now);
+                        break;
+                    case tcp_state::last_ack:
+                        c.state = tcp_state::closed;
+                        c.rto_deadline.reset();
+                        c.persist_deadline.reset();
+                        c.delayed_ack_deadline.reset();
+                        c.keepalive_deadline.reset();
+                        if (!complete_if_drained(c))
+                        {
+                            return false;
+                        }
+                        break;
+                    default:
+                        break;
                 }
             }
         }
-        else if (seg.ack == c.snd_una && seg.payload.empty() && !seg.has(tcp_flag::fin) && window == c.snd_wnd &&
-                 c.snd_max != c.snd_una)
+        else if (
+            seg.ack == c.snd_una && seg.payload.empty() && !seg.has(tcp_flag::fin) && window == c.snd_wnd
+            && c.snd_max != c.snd_una
+        )
         {
             ++c.dup_acks;
             if (c.sack_ok)
@@ -1665,24 +1702,24 @@ struct stack::implementation
             c.ack_now = true;
             switch (c.state)
             {
-            case tcp_state::established:
-                c.state = tcp_state::close_wait;
-                break;
-            case tcp_state::fin_wait_1:
-                if (c.fin_sent() && c.snd_una == c.fin_seq() + 1)
-                {
+                case tcp_state::established:
+                    c.state = tcp_state::close_wait;
+                    break;
+                case tcp_state::fin_wait_1:
+                    if (c.fin_sent() && c.snd_una == c.fin_seq() + 1)
+                    {
+                        enter_time_wait(c, now);
+                    }
+                    else
+                    {
+                        c.state = tcp_state::closing;
+                    }
+                    break;
+                case tcp_state::fin_wait_2:
                     enter_time_wait(c, now);
-                }
-                else
-                {
-                    c.state = tcp_state::closing;
-                }
-                break;
-            case tcp_state::fin_wait_2:
-                enter_time_wait(c, now);
-                break;
-            default:
-                break;
+                    break;
+                default:
+                    break;
             }
             notify_readable(c);
         }
@@ -1699,8 +1736,10 @@ struct stack::implementation
         if (position != c.out_of_order.begin())
         {
             const auto& previous = *(position - 1);
-            if (seq_le(seq + static_cast<std::uint32_t>(payload.size()),
-                       previous.seq + static_cast<std::uint32_t>(previous.data.size())))
+            if (seq_le(
+                    seq + static_cast<std::uint32_t>(payload.size()),
+                    previous.seq + static_cast<std::uint32_t>(previous.data.size())
+                ))
             {
                 return; // already held
             }
@@ -1770,12 +1809,18 @@ struct stack::implementation
 
     // ICMP or ICMPv6 destination unreachable to `device_side`, quoting a packet of the flow it sent to `remote`:
     // its IP header and the first 8 bytes of the transport header (ports, then the UDP length or TCP sequence).
-    void send_unreachable(std::uint8_t protocol, const endpoint& device_side, const endpoint& remote,
-                          unreachable_reason reason, std::uint32_t tcp_seq)
+    void send_unreachable(
+        std::uint8_t protocol,
+        const endpoint& device_side,
+        const endpoint& remote,
+        unreachable_reason reason,
+        std::uint32_t tcp_seq
+    )
     {
         const bool v4 = device_side.address.version == ip_version::v4;
         std::array<std::byte, 8> transport{};
-        const auto put16 = [&](std::size_t at, std::uint16_t value) {
+        const auto put16 = [&](std::size_t at, std::uint16_t value)
+        {
             transport[at] = static_cast<std::byte>(value >> 8);
             transport[at + 1] = static_cast<std::byte>(value);
         };
@@ -1798,18 +1843,18 @@ struct stack::implementation
         std::uint8_t code = 0;
         switch (reason)
         {
-        case unreachable_reason::network:
-            code = 0;
-            break;
-        case unreachable_reason::host:
-            code = v4 ? 1 : 3;
-            break;
-        case unreachable_reason::port:
-            code = v4 ? 3 : 4;
-            break;
-        case unreachable_reason::prohibited:
-            code = v4 ? 13 : 1;
-            break;
+            case unreachable_reason::network:
+                code = 0;
+                break;
+            case unreachable_reason::host:
+                code = v4 ? 1 : 3;
+                break;
+            case unreachable_reason::port:
+                code = v4 ? 3 : 4;
+                break;
+            case unreachable_reason::prohibited:
+                code = v4 ? 13 : 1;
+                break;
         }
         auto packet = take_buffer();
         build_icmp(packet, remote.address, device_side.address, type, code, body, config.hop_limit);
@@ -1927,8 +1972,8 @@ struct stack::implementation
             const auto body = message.body;
             const auto u8 = [&](std::size_t at) { return std::to_integer<std::uint32_t>(body[at]); };
             // ICMPv4 carries the next-hop MTU in the low 16 bits (RFC 1191), ICMPv6 in all 32 (RFC 8201).
-            std::uint32_t mtu = version == ip_version::v4 ? (u8(2) << 8 | u8(3))
-                                                          : (u8(0) << 24 | u8(1) << 16 | u8(2) << 8 | u8(3));
+            std::uint32_t mtu =
+                version == ip_version::v4 ? (u8(2) << 8 | u8(3)) : (u8(0) << 24 | u8(1) << 16 | u8(2) << 8 | u8(3));
             if (mtu == 0)
             {
                 return true; // a pre-RFC 1191 router: no usable MTU
@@ -2025,8 +2070,8 @@ struct stack::implementation
     void on_keepalive(connection& c, time_point now)
     {
         c.keepalive_deadline.reset();
-        const bool idle_state = c.state == tcp_state::established || c.state == tcp_state::close_wait ||
-                                c.state == tcp_state::fin_wait_2;
+        const bool idle_state =
+            c.state == tcp_state::established || c.state == tcp_state::close_wait || c.state == tcp_state::fin_wait_2;
         if (!idle_state)
         {
             return; // handshakes and closes have their own timers
@@ -2221,8 +2266,11 @@ void stack::tcp_reject(connection_id id, std::optional<unreachable_reason> reaso
     s.erase(*c);
 }
 
-std::expected<connection_id, std::errc> stack::tcp_connect(const endpoint& local, const endpoint& remote,
-                                                          time_point now)
+std::expected<connection_id, std::errc> stack::tcp_connect(
+    const endpoint& local,
+    const endpoint& remote,
+    time_point now
+)
 {
     auto& s = *impl_;
     s.clock = now;
@@ -2254,8 +2302,8 @@ std::expected<connection_id, std::errc> stack::tcp_connect(const endpoint& local
         c.window_scaling = true;
         c.rcv_wscale = s.choose_window_scale();
     }
-    c.sack_ok = s.config.tcp.sack;              // offered; confirmed by the SYN-ACK
-    c.timestamps_ok = s.config.tcp.timestamps;  // likewise
+    c.sack_ok = s.config.tcp.sack;             // offered; confirmed by the SYN-ACK
+    c.timestamps_ok = s.config.tcp.timestamps; // likewise
     s.reset_rto(c);
     const auto id = c.id;
     s.flows.emplace(key, id);
@@ -2277,8 +2325,8 @@ std::size_t stack::tcp_send(connection_id id, std::span<const std::byte> data, t
     {
         return 0;
     }
-    const bool can_queue = c->state == tcp_state::established || c->state == tcp_state::close_wait ||
-                           c->state == tcp_state::syn_received || c->state == tcp_state::syn_sent;
+    const bool can_queue = c->state == tcp_state::established || c->state == tcp_state::close_wait
+                           || c->state == tcp_state::syn_received || c->state == tcp_state::syn_sent;
     if (!can_queue)
     {
         return 0;
@@ -2342,25 +2390,25 @@ void stack::tcp_shutdown(connection_id id, time_point now)
     }
     switch (c->state)
     {
-    case tcp_state::syn_pending:
-        tcp_reject(id);
-        return;
-    case tcp_state::syn_sent:
-        s.erase(*c);
-        return;
-    case tcp_state::syn_received:
-        c->fin_requested = true; // FIN follows once the handshake completes
-        return;
-    case tcp_state::established:
-        c->fin_requested = true;
-        c->state = tcp_state::fin_wait_1;
-        break;
-    case tcp_state::close_wait:
-        c->fin_requested = true;
-        c->state = tcp_state::last_ack;
-        break;
-    default:
-        return;
+        case tcp_state::syn_pending:
+            tcp_reject(id);
+            return;
+        case tcp_state::syn_sent:
+            s.erase(*c);
+            return;
+        case tcp_state::syn_received:
+            c->fin_requested = true; // FIN follows once the handshake completes
+            return;
+        case tcp_state::established:
+            c->fin_requested = true;
+            c->state = tcp_state::fin_wait_1;
+            break;
+        case tcp_state::close_wait:
+            c->fin_requested = true;
+            c->state = tcp_state::last_ack;
+            break;
+        default:
+            return;
     }
     s.transmit(*c, now);
     s.schedule(*c);
@@ -2487,8 +2535,12 @@ std::size_t stack::tcp_writable(connection_id id) const
     return c->send_buffer.size() >= limit ? 0 : limit - c->send_buffer.size();
 }
 
-bool stack::udp_send(const endpoint& source, const endpoint& destination, std::span<const std::byte> payload,
-                     time_point now)
+bool stack::udp_send(
+    const endpoint& source,
+    const endpoint& destination,
+    std::span<const std::byte> payload,
+    time_point now
+)
 {
     auto& s = *impl_;
     if (source.address.version != destination.address.version)
@@ -2515,8 +2567,16 @@ bool stack::udp_send(const endpoint& source, const endpoint& destination, std::s
     // Larger than the MTU (a big DNS answer, say): fragment the UDP datagram.
     const auto transport = std::span<const std::byte>(packet).subspan(ip_header_size(source.address.version));
     std::vector<std::vector<std::byte>> fragments;
-    build_fragments(fragments, source.address, destination.address, ip_protocol::udp, transport,
-                    s.next_fragment_id++, s.config.mtu, s.config.hop_limit);
+    build_fragments(
+        fragments,
+        source.address,
+        destination.address,
+        ip_protocol::udp,
+        transport,
+        s.next_fragment_id++,
+        s.config.mtu,
+        s.config.hop_limit
+    );
     for (auto& fragment : fragments)
     {
         s.emit_packet(std::move(fragment));
@@ -2533,8 +2593,12 @@ void stack::udp_close(connection_id id)
     }
 }
 
-bool stack::icmp_unreachable(std::uint8_t protocol, const endpoint& device_side, const endpoint& remote,
-                             unreachable_reason reason)
+bool stack::icmp_unreachable(
+    std::uint8_t protocol,
+    const endpoint& device_side,
+    const endpoint& remote,
+    unreachable_reason reason
+)
 {
     auto& s = *impl_;
     if (device_side.address.version != remote.address.version)

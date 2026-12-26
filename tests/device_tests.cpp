@@ -1,9 +1,3 @@
-#include <doctest/doctest.h>
-
-#include <tau/tun/device.hpp>
-#include <tau/tun/packet.hpp>
-#include <tau/tun/stack.hpp>
-
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -14,6 +8,11 @@
 #include <string_view>
 #include <thread>
 #include <vector>
+
+#include <doctest/doctest.h>
+#include <tau/tun/device.hpp>
+#include <tau/tun/packet.hpp>
+#include <tau/tun/stack.hpp>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -115,10 +114,14 @@ TEST_CASE("adopted descriptors: raw and address-family framing")
         CHECK(std::memcmp(buffer.data(), packet.data(), packet.size()) == 0);
         // DNS needs a named interface; arguments are validated first.
         CHECK(dev->set_dns(dns_settings{}).error() == std::make_error_code(std::errc::invalid_argument));
-        CHECK(dev->set_dns(dns_settings{{*ip_address::parse("10.0.0.53")}, {}, {"bad domain"}}).error() ==
-              std::make_error_code(std::errc::invalid_argument));
-        CHECK(dev->set_dns(dns_settings{{*ip_address::parse("10.0.0.53")}, {}, {}}).error() ==
-              std::make_error_code(std::errc::operation_not_supported));
+        CHECK(
+            dev->set_dns(dns_settings{{*ip_address::parse("10.0.0.53")}, {}, {"bad domain"}}).error()
+            == std::make_error_code(std::errc::invalid_argument)
+        );
+        CHECK(
+            dev->set_dns(dns_settings{{*ip_address::parse("10.0.0.53")}, {}, {}}).error()
+            == std::make_error_code(std::errc::operation_not_supported)
+        );
         dev->close();
         ::close(pair[1]);
     }
@@ -137,6 +140,7 @@ public:
         , thread_([this] { run(); })
     {
     }
+
     ~echo_service()
     {
         stop_ = true;
@@ -151,6 +155,7 @@ public:
 
 private:
     std::vector<std::vector<std::byte>> outgoing_;
+
     // A minimal authoritative answer: A queries get answer_address, everything else NOERROR without records.
     static std::optional<std::vector<std::byte>> answer_dns(const std::vector<std::byte>& query)
     {
@@ -274,9 +279,10 @@ private:
     {
         while (!pending.empty())
         {
-            std::vector<std::byte> chunk(pending.begin(),
-                                         pending.begin() + static_cast<std::ptrdiff_t>(std::min<std::size_t>(
-                                                               pending.size(), 16384)));
+            std::vector<std::byte> chunk(
+                pending.begin(),
+                pending.begin() + static_cast<std::ptrdiff_t>(std::min<std::size_t>(pending.size(), 16384))
+            );
             const auto sent = stack_.tcp_send(id, chunk, now);
             pending.erase(pending.begin(), pending.begin() + static_cast<std::ptrdiff_t>(sent));
             if (sent < chunk.size())
@@ -295,39 +301,39 @@ private:
     {
         switch (event.type)
         {
-        case stack_event::kind::tcp_incoming:
-            ++tcp_connections;
-            break;
-        case stack_event::kind::tcp_readable:
-        {
-            auto& pending = pending_[event.connection];
-            std::array<std::byte, 16384> chunk{};
-            while (const auto n = stack_.tcp_receive(event.connection, chunk, now))
+            case stack_event::kind::tcp_incoming:
+                ++tcp_connections;
+                break;
+            case stack_event::kind::tcp_readable:
             {
-                pending.insert(pending.end(), chunk.begin(), chunk.begin() + static_cast<std::ptrdiff_t>(n));
-            }
-            flush(event.connection, pending, now);
-            break;
-        }
-        case stack_event::kind::tcp_closed:
-            pending_.erase(event.connection);
-            shut_.erase(event.connection);
-            break;
-        case stack_event::kind::udp_datagram:
-            if (event.destination.port == 53)
-            {
-                ++dns_queries;
-                if (auto answer = answer_dns(event.payload))
+                auto& pending = pending_[event.connection];
+                std::array<std::byte, 16384> chunk{};
+                while (const auto n = stack_.tcp_receive(event.connection, chunk, now))
                 {
-                    stack_.udp_send(event.destination, event.source, *answer, now);
+                    pending.insert(pending.end(), chunk.begin(), chunk.begin() + static_cast<std::ptrdiff_t>(n));
                 }
+                flush(event.connection, pending, now);
                 break;
             }
-            ++udp_datagrams;
-            stack_.udp_send(event.destination, event.source, event.payload, now);
-            break;
-        default:
-            break;
+            case stack_event::kind::tcp_closed:
+                pending_.erase(event.connection);
+                shut_.erase(event.connection);
+                break;
+            case stack_event::kind::udp_datagram:
+                if (event.destination.port == 53)
+                {
+                    ++dns_queries;
+                    if (auto answer = answer_dns(event.payload))
+                    {
+                        stack_.udp_send(event.destination, event.source, *answer, now);
+                    }
+                    break;
+                }
+                ++udp_datagrams;
+                stack_.udp_send(event.destination, event.source, event.payload, now);
+                break;
+            default:
+                break;
         }
     }
 
@@ -344,12 +350,14 @@ void close_socket(socket_type s)
 {
     ::closesocket(s);
 }
+
 constexpr socket_type bad_socket = INVALID_SOCKET;
 #else
 void close_socket(socket_type s)
 {
     ::close(s);
 }
+
 constexpr socket_type bad_socket = -1;
 #endif
 
@@ -407,24 +415,31 @@ std::vector<std::byte> kernel_tcp_echo(const char* host, std::uint16_t port, con
         std::this_thread::sleep_for(100ms);
     }
     REQUIRE_MESSAGE(s != bad_socket, "connect to ", host, " failed");
-    std::thread writer([&] {
-        std::size_t offset = 0;
-        while (offset < data.size())
+    std::thread writer(
+        [&]
         {
-            const auto n = ::send(s, reinterpret_cast<const char*>(data.data() + offset),
-                                  static_cast<int>(std::min<std::size_t>(data.size() - offset, 65536)), 0);
-            if (n <= 0)
+            std::size_t offset = 0;
+            while (offset < data.size())
             {
-                break;
+                const auto n = ::send(
+                    s,
+                    reinterpret_cast<const char*>(data.data() + offset),
+                    static_cast<int>(std::min<std::size_t>(data.size() - offset, 65536)),
+                    0
+                );
+                if (n <= 0)
+                {
+                    break;
+                }
+                offset += static_cast<std::size_t>(n);
             }
-            offset += static_cast<std::size_t>(n);
-        }
 #ifdef _WIN32
-        ::shutdown(s, SD_SEND);
+            ::shutdown(s, SD_SEND);
 #else
-        ::shutdown(s, SHUT_WR);
+            ::shutdown(s, SHUT_WR);
 #endif
-    });
+        }
+    );
     std::vector<std::byte> echoed;
     std::array<char, 65536> buffer{};
     for (;;)
@@ -452,8 +467,14 @@ std::string kernel_udp_echo(const char* host, std::uint16_t port, std::string_vi
     std::string reply;
     for (int attempt = 0; attempt < 10 && reply.empty(); ++attempt)
     {
-        ::sendto(s, message.data(), static_cast<int>(message.size()), 0, reinterpret_cast<const sockaddr*>(&address),
-                 length);
+        ::sendto(
+            s,
+            message.data(),
+            static_cast<int>(message.size()),
+            0,
+            reinterpret_cast<const sockaddr*>(&address),
+            length
+        );
         std::vector<char> buffer(65536);
         const auto n = ::recv(s, buffer.data(), static_cast<int>(buffer.size()), 0);
         if (n > 0)
@@ -559,81 +580,86 @@ TEST_CASE("kernel TCP and UDP through a real TUN device" * doctest::skip(!privil
     for (const bool offload : {true})
 #endif
     {
-    CAPTURE(offload);
-    auto config = test_device_config();
-    config.offload = offload;
-    auto dev = device::create(config);
-    REQUIRE_MESSAGE(dev, (dev ? "" : dev.error().message()));
-    MESSAGE("created ", dev->name(), " index ", dev->index(), " offload ", dev->statistics().offload);
-    {
-        echo_service service(*dev);
-        std::mt19937 random(42);
-        std::vector<std::byte> data(2 * 1024 * 1024);
-        for (auto& b : data)
+        CAPTURE(offload);
+        auto config = test_device_config();
+        config.offload = offload;
+        auto dev = device::create(config);
+        REQUIRE_MESSAGE(dev, (dev ? "" : dev.error().message()));
+        MESSAGE("created ", dev->name(), " index ", dev->index(), " offload ", dev->statistics().offload);
         {
-            b = static_cast<std::byte>(random());
-        }
-        const auto progress = [](const char* step) {
-            std::fprintf(stderr, "[device test] %s\n", step);
-            std::fflush(stderr);
-        };
-        for (const char* host : {"10.78.0.5", "fd78::5"})
-        {
-            CAPTURE(host);
-            progress(host);
-            const auto echoed = kernel_tcp_echo(host, 7000, data);
-            CHECK(echoed.size() == data.size());
-            CHECK((echoed == data));
-            CHECK(kernel_udp_echo(host, 5353, "hello tun") == "hello tun");
-            // Larger than the 1400-byte MTU: the kernel fragments, the stack reassembles, and the echo is
-            // fragmented by the stack and reassembled by the kernel.
-            const std::string large(4000, 'z');
-            CHECK(kernel_udp_echo(host, 5354, large) == large);
+            echo_service service(*dev);
+            std::mt19937 random(42);
+            std::vector<std::byte> data(2 * 1024 * 1024);
+            for (auto& b : data)
+            {
+                b = static_cast<std::byte>(random());
+            }
+            const auto progress = [](const char* step)
+            {
+                std::fprintf(stderr, "[device test] %s\n", step);
+                std::fflush(stderr);
+            };
+            for (const char* host : {"10.78.0.5", "fd78::5"})
+            {
+                CAPTURE(host);
+                progress(host);
+                const auto echoed = kernel_tcp_echo(host, 7000, data);
+                CHECK(echoed.size() == data.size());
+                CHECK((echoed == data));
+                CHECK(kernel_udp_echo(host, 5353, "hello tun") == "hello tun");
+                // Larger than the 1400-byte MTU: the kernel fragments, the stack reassembles, and the echo is
+                // fragmented by the stack and reassembled by the kernel.
+                const std::string large(4000, 'z');
+                CHECK(kernel_udp_echo(host, 5354, large) == large);
 #if defined(__linux__)
-            // 20 datagrams in one send(): with offload, one USO read and merged echo writes.
-            CHECK(kernel_udp_gso_echo(host, 5355, 20, 1000) == 20);
+                // 20 datagrams in one send(): with offload, one USO read and merged echo writes.
+                CHECK(kernel_udp_gso_echo(host, 5355, 20, 1000) == 20);
 #endif
-        }
-        CHECK(service.tcp_connections >= 2);
-        CHECK(service.udp_datagrams >= 4);
+            }
+            CHECK(service.tcp_connections >= 2);
+            CHECK(service.udp_datagrams >= 4);
 
-        // Split DNS: the system resolver sends tau.test queries into the tunnel.
+            // Split DNS: the system resolver sends tau.test queries into the tunnel.
 #if defined(__FreeBSD__)
-        CHECK(dev->set_dns(dns_settings{{*ip_address::parse("10.78.0.53")}, {}, {"tau.test"}}).error() ==
-              std::make_error_code(std::errc::operation_not_supported));
+            CHECK(
+                dev->set_dns(dns_settings{{*ip_address::parse("10.78.0.53")}, {}, {"tau.test"}}).error()
+                == std::make_error_code(std::errc::operation_not_supported)
+            );
 #else
-        progress("split DNS");
-        CHECK(system_resolve("probe.tau.test") == "10.78.0.99");
+            progress("split DNS");
+            CHECK(system_resolve("probe.tau.test") == "10.78.0.99");
 #endif
-        // Full tunnel: every name goes to the tunnel's server.
-        progress("full-tunnel DNS");
+            // Full tunnel: every name goes to the tunnel's server.
+            progress("full-tunnel DNS");
 #if defined(__APPLE__)
-        // Not configured through the system resolver on macOS (see device::set_dns).
-        CHECK(dev->set_dns(dns_settings{{*ip_address::parse("10.78.0.53")}, {}, {}}).error() ==
-              std::make_error_code(std::errc::operation_not_supported));
+            // Not configured through the system resolver on macOS (see device::set_dns).
+            CHECK(
+                dev->set_dns(dns_settings{{*ip_address::parse("10.78.0.53")}, {}, {}}).error()
+                == std::make_error_code(std::errc::operation_not_supported)
+            );
 #else
-        REQUIRE(dev->set_dns(dns_settings{{*ip_address::parse("10.78.0.53")}, {}, {}}));
-        CHECK(system_resolve("full-tunnel-check.example") == "10.78.0.99");
+            REQUIRE(dev->set_dns(dns_settings{{*ip_address::parse("10.78.0.53")}, {}, {}}));
+            CHECK(system_resolve("full-tunnel-check.example") == "10.78.0.99");
 #endif
-        dev->clear_dns();
-        progress("DNS reverted");
+            dev->clear_dns();
+            progress("DNS reverted");
 #if defined(__APPLE__) || defined(__FreeBSD__)
-        CHECK(service.dns_queries >= 1);
+            CHECK(service.dns_queries >= 1);
 #else
-        CHECK(service.dns_queries >= 2);
+            CHECK(service.dns_queries >= 2);
 #endif
-    }
-    const auto stats = dev->statistics();
-    MESSAGE("offload reads ", stats.offload_reads, ", merged writes ", stats.offload_writes);
+        }
+        const auto stats = dev->statistics();
+        MESSAGE("offload reads ", stats.offload_reads, ", merged writes ", stats.offload_writes);
 #if defined(__linux__)
-    CHECK(stats.offload == offload);
-    if (offload)
-    {
-        CHECK(stats.offload_reads > 0);
-        CHECK(stats.offload_writes > 0);
-    }
+        CHECK(stats.offload == offload);
+        if (offload)
+        {
+            CHECK(stats.offload_reads > 0);
+            CHECK(stats.offload_writes > 0);
+        }
 #endif
-    dev->close();
+        dev->close();
     }
 #ifdef _WIN32
     ::WSACleanup();

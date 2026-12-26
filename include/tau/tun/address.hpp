@@ -24,8 +24,12 @@ struct ip_address
     ip_version version = ip_version::v4;
     std::array<std::uint8_t, 16> bytes{};
 
-    [[nodiscard]] static constexpr ip_address v4(std::uint8_t a, std::uint8_t b, std::uint8_t c,
-                                                 std::uint8_t d) noexcept
+    [[nodiscard]] static constexpr ip_address v4(
+        std::uint8_t a,
+        std::uint8_t b,
+        std::uint8_t c,
+        std::uint8_t d
+    ) noexcept
     {
         ip_address result;
         result.bytes[0] = a;
@@ -34,14 +38,23 @@ struct ip_address
         result.bytes[3] = d;
         return result;
     }
+
     [[nodiscard]] static ip_address v4(std::span<const std::byte, 4> raw) noexcept;
     [[nodiscard]] static ip_address v6(std::span<const std::byte, 16> raw) noexcept;
     /// Dotted IPv4 or RFC 4291 IPv6 text (no brackets, no zone).
     [[nodiscard]] static std::optional<ip_address> parse(std::string_view text);
 
     /// 4 or 16 bytes.
-    [[nodiscard]] std::size_t size() const noexcept { return version == ip_version::v4 ? 4 : 16; }
-    [[nodiscard]] std::span<const std::uint8_t> view() const noexcept { return {bytes.data(), size()}; }
+    [[nodiscard]] std::size_t size() const noexcept
+    {
+        return version == ip_version::v4 ? 4 : 16;
+    }
+
+    [[nodiscard]] std::span<const std::uint8_t> view() const noexcept
+    {
+        return {bytes.data(), size()};
+    }
+
     /// RFC 5952 form for IPv6.
     [[nodiscard]] std::string to_string() const;
 

@@ -28,8 +28,13 @@ std::uint32_t cubic::on_congestion(std::uint32_t cwnd, std::uint32_t flight, std
     return static_cast<std::uint32_t>(std::min(reduced, max_window));
 }
 
-std::uint32_t cubic::on_ack(std::uint32_t cwnd, std::uint32_t acked, std::uint32_t smss, time_point now,
-                            std::chrono::microseconds rtt) noexcept
+std::uint32_t cubic::on_ack(
+    std::uint32_t cwnd,
+    std::uint32_t acked,
+    std::uint32_t smss,
+    time_point now,
+    std::chrono::microseconds rtt
+) noexcept
 {
     const double segment = smss;
     const double window = cwnd;
@@ -44,7 +49,8 @@ std::uint32_t cubic::on_ack(std::uint32_t cwnd, std::uint32_t acked, std::uint32
         carry = 0;
     }
     const double t = seconds(now - *epoch);
-    const auto w_cubic = [&](double at) {
+    const auto w_cubic = [&](double at)
+    {
         const double d = at - k;
         return w_max + c * d * d * d * segment;
     };

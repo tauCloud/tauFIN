@@ -2,13 +2,13 @@
 
 // Internal: shared state of tau::tun::device and the per-platform entry points.
 
-#include <tau/tun/device.hpp>
-
 #include <array>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <string_view>
+
+#include <tau/tun/device.hpp>
 
 namespace tau::tun
 {
@@ -37,8 +37,11 @@ struct device::implementation
     std::function<std::error_code()> egress_update;
     /// Adds `add`, then removes `remove`; `all` is the complete set afterwards (device::set_routes()). Unset
     /// for adopted descriptors.
-    std::function<std::error_code(const std::vector<ip_prefix>& add, const std::vector<ip_prefix>& remove,
-                                  const std::vector<ip_prefix>& all)>
+    std::function<std::error_code(
+        const std::vector<ip_prefix>& add,
+        const std::vector<ip_prefix>& remove,
+        const std::vector<ip_prefix>& all
+    )>
         route_change;
     /// The installed routes, after exclusions and /0 splitting.
     std::vector<ip_prefix> routes;
@@ -62,15 +65,19 @@ std::expected<implementation_ptr, std::error_code> create_device(const device_co
 std::expected<std::size_t, std::error_code> read_packet(device::implementation& impl, std::span<std::byte> buffer);
 std::expected<void, std::error_code> write_packet(device::implementation& impl, std::span<const std::byte> packet);
 /// device::write_batch(): POSIX in device_posix.cpp, Windows in device_windows.cpp.
-std::expected<std::size_t, std::error_code> write_packets(device::implementation& impl,
-                                                          std::span<const std::span<const std::byte>> packets);
+std::expected<std::size_t, std::error_code> write_packets(
+    device::implementation& impl,
+    std::span<const std::span<const std::byte>> packets
+);
 void close_device(device::implementation& impl) noexcept;
 #if defined(__linux__) && !defined(__ANDROID__)
 /// I/O with a virtio_net_hdr on every packet (device_linux.cpp).
 std::expected<std::size_t, std::error_code> offload_read(device::implementation& impl, std::span<std::byte> buffer);
 std::expected<void, std::error_code> offload_write(device::implementation& impl, std::span<const std::byte> packet);
-std::expected<std::size_t, std::error_code> offload_write_batch(device::implementation& impl,
-                                                                std::span<const std::span<const std::byte>> packets);
+std::expected<std::size_t, std::error_code> offload_write_batch(
+    device::implementation& impl,
+    std::span<const std::span<const std::byte>> packets
+);
 #endif
 
 /// Per platform (dns_linux.cpp, dns_apple.cpp, dns_windows.cpp, dns_unsupported.cpp). On success it sets

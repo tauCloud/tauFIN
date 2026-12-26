@@ -5,9 +5,9 @@
 
 #include "device_impl.hpp"
 
-#include <tau/tun/route.hpp>
-
 #include <atomic>
+
+#include <tau/tun/route.hpp>
 
 namespace tau::tun
 {

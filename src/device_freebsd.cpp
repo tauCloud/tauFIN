@@ -5,20 +5,21 @@
 #include "bsd_route.hpp"
 #include "device_impl.hpp"
 
-#include <sys/param.h>
-
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
+
 #include <fcntl.h>
 #include <net/if.h>
 #include <net/if_tun.h>
 #include <netinet/in.h>
 #include <netinet/in_var.h>
-#include <netinet6/in6_var.h>
 #include <sys/ioctl.h>
+#include <sys/param.h>
 #include <sys/socket.h>
 #include <unistd.h>
+
+#include <netinet6/in6_var.h>
 
 namespace tau::tun
 {
@@ -89,7 +90,8 @@ std::error_code add_address(const std::string& name, const ip_prefix& prefix)
     {
         in_aliasreq request{};
         std::strncpy(request.ifra_name, name.c_str(), IFNAMSIZ - 1);
-        auto set = [](sockaddr_in& target, const std::array<std::uint8_t, 16>& bytes) {
+        auto set = [](sockaddr_in& target, const std::array<std::uint8_t, 16>& bytes)
+        {
             target.sin_len = sizeof(sockaddr_in);
             target.sin_family = AF_INET;
             std::memcpy(&target.sin_addr, bytes.data(), 4);
@@ -136,7 +138,8 @@ std::expected<implementation_ptr, std::error_code> create_device(const device_co
         return std::unexpected(error);
     }
     impl->name = device_name;
-    impl->on_close = [state = impl.get()] {
+    impl->on_close = [state = impl.get()]
+    {
         // Close the descriptor first: destroying a tun interface waits until nobody has it open, so destroying
         // it while we still do never returns.
         if (state->handle >= 0)
@@ -148,7 +151,8 @@ std::expected<implementation_ptr, std::error_code> create_device(const device_co
         std::strncpy(request.ifr_name, state->name.c_str(), IFNAMSIZ - 1);
         (void)interface_ioctl(AF_INET, SIOCIFDESTROY, request);
     };
-    auto fail = [&](std::error_code error) -> std::expected<implementation_ptr, std::error_code> {
+    auto fail = [&](std::error_code error) -> std::expected<implementation_ptr, std::error_code>
+    {
         close_device(*impl);
         return std::unexpected(error);
     };
@@ -188,11 +192,11 @@ std::expected<implementation_ptr, std::error_code> create_device(const device_co
             return fail(error);
         }
     }
-    impl->route_change = [index = impl->index](const std::vector<ip_prefix>& add,
-                                               const std::vector<ip_prefix>& remove,
-                                               const std::vector<ip_prefix>&) {
-        return change_interface_routes(index, add, remove);
-    };
+    impl->route_change = [index = impl->index](
+                             const std::vector<ip_prefix>& add,
+                             const std::vector<ip_prefix>& remove,
+                             const std::vector<ip_prefix>&
+                         ) { return change_interface_routes(index, add, remove); };
     return impl;
 }
 } // namespace detail

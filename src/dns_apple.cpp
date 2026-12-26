@@ -20,12 +20,15 @@ struct cf
 {
     T value = nullptr;
     cf() = default;
+
     explicit cf(T owned)
         : value(owned)
     {
     }
+
     cf(const cf&) = delete;
     cf& operator=(const cf&) = delete;
+
     ~cf()
     {
         if (value)
@@ -33,7 +36,11 @@ struct cf
             CFRelease(value);
         }
     }
-    explicit operator bool() const noexcept { return value != nullptr; }
+
+    explicit operator bool() const noexcept
+    {
+        return value != nullptr;
+    }
 };
 
 CFStringRef make_string(const std::string& text)
@@ -87,7 +94,8 @@ std::error_code apply_dns(device::implementation& impl, const dns_settings& sett
         return std::make_error_code(std::errc::io_error);
     }
     cf<CFMutableDictionaryRef> dns(
-        CFDictionaryCreateMutable(nullptr, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks));
+        CFDictionaryCreateMutable(nullptr, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks)
+    );
     {
         cf<CFArrayRef> servers(make_array(server_strings(settings)));
         CFDictionarySetValue(dns.value, kSCPropNetDNSServerAddresses, servers.value);
@@ -104,14 +112,15 @@ std::error_code apply_dns(device::implementation& impl, const dns_settings& sett
         cf<CFArrayRef> matches(make_array(settings.match_domains));
         CFDictionarySetValue(dns.value, kSCPropNetDNSSupplementalMatchDomains, matches.value);
         cf<CFStringRef> key(make_string("State:/Network/Service/tauEDGE-" + impl.name + "/DNS"));
-        if (!SCDynamicStoreAddTemporaryValue(store, key.value, dns.value) &&
-            !SCDynamicStoreSetValue(store, key.value, dns.value))
+        if (!SCDynamicStoreAddTemporaryValue(store, key.value, dns.value)
+            && !SCDynamicStoreSetValue(store, key.value, dns.value))
         {
             CFRelease(store);
             return std::make_error_code(std::errc::io_error);
         }
         const std::string key_text = to_string(key.value);
-        impl.dns_revert = [store, key_text] {
+        impl.dns_revert = [store, key_text]
+        {
             cf<CFStringRef> stale(make_string(key_text));
             SCDynamicStoreRemoveValue(store, stale.value);
             CFRelease(store);

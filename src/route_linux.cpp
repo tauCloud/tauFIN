@@ -9,13 +9,13 @@
 #include "netlink_linux.hpp"
 #endif
 
-#include <net/if.h>
-
 #include <cerrno>
 #include <cstring>
 #include <limits>
+
 #include <linux/netlink.h>
 #include <linux/rtnetlink.h>
+#include <net/if.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -48,81 +48,93 @@ std::expected<egress_interface, std::error_code> default_interface(ip_version ve
 
     std::optional<egress_interface> best;
     std::uint32_t best_metric = std::numeric_limits<std::uint32_t>::max();
-    const auto error = nl.dump(request, [&](const nlmsghdr& message) {
-        if (message.nlmsg_type != RTM_NEWROUTE)
+    const auto error = nl.dump(
+        request,
+        [&](const nlmsghdr& message)
         {
-            return;
-        }
-        const auto* route = static_cast<const rtmsg*>(NLMSG_DATA(&message));
-        if (route->rtm_family != family || route->rtm_dst_len != 0 || route->rtm_type != RTN_UNICAST ||
-            (route->rtm_flags & (RTNH_F_DEAD | RTNH_F_LINKDOWN)))
-        {
-            return;
-        }
-        std::uint32_t table = route->rtm_table;
-        std::uint32_t index = 0;
-        std::uint32_t metric = 0;
-        std::optional<ip_address> gateway;
-        const auto read_gateway = [&](const rtattr& attribute) {
-            const auto size = static_cast<std::size_t>(RTA_PAYLOAD(&attribute));
-            if (size == (version == ip_version::v4 ? 4u : 16u))
+            if (message.nlmsg_type != RTM_NEWROUTE)
             {
-                ip_address address;
-                address.version = version;
-                std::memcpy(address.bytes.data(), RTA_DATA(&attribute), size);
-                gateway = address;
+                return;
             }
-        };
-        detail::for_each_attribute(message, sizeof(rtmsg), [&](const rtattr& attribute) {
-            switch (attribute.rta_type)
+            const auto* route = static_cast<const rtmsg*>(NLMSG_DATA(&message));
+            if (route->rtm_family != family || route->rtm_dst_len != 0 || route->rtm_type != RTN_UNICAST
+                || (route->rtm_flags & (RTNH_F_DEAD | RTNH_F_LINKDOWN)))
             {
-            case RTA_TABLE:
-                std::memcpy(&table, RTA_DATA(&attribute), sizeof(table));
-                break;
-            case RTA_OIF:
-                std::memcpy(&index, RTA_DATA(&attribute), sizeof(index));
-                break;
-            case RTA_PRIORITY:
-                std::memcpy(&metric, RTA_DATA(&attribute), sizeof(metric));
-                break;
-            case RTA_GATEWAY:
-                read_gateway(attribute);
-                break;
-            case RTA_MULTIPATH: {
-                // ECMP default route: use its first next hop.
-                if (index != 0 || static_cast<std::size_t>(RTA_PAYLOAD(&attribute)) < sizeof(rtnexthop))
+                return;
+            }
+            std::uint32_t table = route->rtm_table;
+            std::uint32_t index = 0;
+            std::uint32_t metric = 0;
+            std::optional<ip_address> gateway;
+            const auto read_gateway = [&](const rtattr& attribute)
+            {
+                const auto size = static_cast<std::size_t>(RTA_PAYLOAD(&attribute));
+                if (size == (version == ip_version::v4 ? 4u : 16u))
                 {
-                    break;
+                    ip_address address;
+                    address.version = version;
+                    std::memcpy(address.bytes.data(), RTA_DATA(&attribute), size);
+                    gateway = address;
                 }
-                const auto* hop = static_cast<const rtnexthop*>(RTA_DATA(&attribute));
-                index = static_cast<std::uint32_t>(hop->rtnh_ifindex);
-                int remaining = static_cast<int>(hop->rtnh_len) - static_cast<int>(RTNH_LENGTH(0));
-                for (auto* inner = reinterpret_cast<const rtattr*>(RTNH_DATA(hop)); RTA_OK(inner, remaining);
-                     inner = RTA_NEXT(inner, remaining))
+            };
+            detail::for_each_attribute(
+                message,
+                sizeof(rtmsg),
+                [&](const rtattr& attribute)
                 {
-                    if (inner->rta_type == RTA_GATEWAY)
+                    switch (attribute.rta_type)
                     {
-                        read_gateway(*inner);
+                        case RTA_TABLE:
+                            std::memcpy(&table, RTA_DATA(&attribute), sizeof(table));
+                            break;
+                        case RTA_OIF:
+                            std::memcpy(&index, RTA_DATA(&attribute), sizeof(index));
+                            break;
+                        case RTA_PRIORITY:
+                            std::memcpy(&metric, RTA_DATA(&attribute), sizeof(metric));
+                            break;
+                        case RTA_GATEWAY:
+                            read_gateway(attribute);
+                            break;
+                        case RTA_MULTIPATH:
+                        {
+                            // ECMP default route: use its first next hop.
+                            if (index != 0 || static_cast<std::size_t>(RTA_PAYLOAD(&attribute)) < sizeof(rtnexthop))
+                            {
+                                break;
+                            }
+                            const auto* hop = static_cast<const rtnexthop*>(RTA_DATA(&attribute));
+                            index = static_cast<std::uint32_t>(hop->rtnh_ifindex);
+                            int remaining = static_cast<int>(hop->rtnh_len) - static_cast<int>(RTNH_LENGTH(0));
+                            for (auto* inner = reinterpret_cast<const rtattr*>(RTNH_DATA(hop));
+                                 RTA_OK(inner, remaining);
+                                 inner = RTA_NEXT(inner, remaining))
+                            {
+                                if (inner->rta_type == RTA_GATEWAY)
+                                {
+                                    read_gateway(*inner);
+                                }
+                            }
+                            break;
+                        }
+                        default:
+                            break;
                     }
                 }
-                break;
+            );
+            if (table != RT_TABLE_MAIN || index == 0 || index == exclude_index || metric >= best_metric)
+            {
+                return;
             }
-            default:
-                break;
+            char name[IF_NAMESIZE] = {};
+            if (!::if_indextoname(index, name))
+            {
+                return;
             }
-        });
-        if (table != RT_TABLE_MAIN || index == 0 || index == exclude_index || metric >= best_metric)
-        {
-            return;
+            best_metric = metric;
+            best = egress_interface{name, index, gateway};
         }
-        char name[IF_NAMESIZE] = {};
-        if (!::if_indextoname(index, name))
-        {
-            return;
-        }
-        best_metric = metric;
-        best = egress_interface{name, index, gateway};
-    });
+    );
     if (error)
     {
         return std::unexpected(error);

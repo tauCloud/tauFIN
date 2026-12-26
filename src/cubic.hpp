@@ -1,11 +1,11 @@
 #pragma once
 
 // Internal: CUBIC congestion control (RFC 9438) for the TCP stack, in bytes, with time passed in.
-#include <tau/tun/stack.hpp>
-
 #include <chrono>
 #include <cstdint>
 #include <optional>
+
+#include <tau/tun/stack.hpp>
 
 namespace tau::tun::detail
 {
@@ -22,12 +22,12 @@ struct cubic
     /// throughput matches Reno's (RFC 9438 4.3).
     static constexpr double alpha = 3 * (1 - beta) / (1 + beta);
 
-    double w_max = 0;      ///< Bytes: the window to grow back to, after fast convergence.
-    double cwnd_prior = 0; ///< Bytes: cwnd just before the last reduction.
+    double w_max = 0;                ///< Bytes: the window to grow back to, after fast convergence.
+    double cwnd_prior = 0;           ///< Bytes: cwnd just before the last reduction.
     std::optional<time_point> epoch; ///< Start of the current congestion avoidance stage.
-    double k = 0;     ///< Seconds after the epoch at which the curve reaches w_max.
-    double w_est = 0; ///< Bytes: the Reno-friendly estimate.
-    double carry = 0; ///< Fractional bytes of growth not yet added to cwnd.
+    double k = 0;                    ///< Seconds after the epoch at which the curve reaches w_max.
+    double w_est = 0;                ///< Bytes: the Reno-friendly estimate.
+    double carry = 0;                ///< Fractional bytes of growth not yet added to cwnd.
 
     /// Handle a congestion event, whether a loss was detected by ACKs or by a timeout. Returns the new ssthresh
     /// in bytes: `flight` times beta, but at least two segments.
@@ -35,11 +35,19 @@ struct cubic
 
     /// New data was acknowledged during congestion avoidance while cwnd limited the sender. Returns the new
     /// cwnd. `rtt` is the smoothed RTT; zero is allowed before the first sample.
-    [[nodiscard]] std::uint32_t on_ack(std::uint32_t cwnd, std::uint32_t acked, std::uint32_t smss, time_point now,
-                                       std::chrono::microseconds rtt) noexcept;
+    [[nodiscard]] std::uint32_t on_ack(
+        std::uint32_t cwnd,
+        std::uint32_t acked,
+        std::uint32_t smss,
+        time_point now,
+        std::chrono::microseconds rtt
+    ) noexcept;
 
     /// The sender is not using its window (RFC 9438 4.2, RFC 7661). Restart the curve when it uses the window
     /// again, so that idle time does not count as growth.
-    void on_idle() noexcept { epoch.reset(); }
+    void on_idle() noexcept
+    {
+        epoch.reset();
+    }
 };
 } // namespace tau::tun::detail

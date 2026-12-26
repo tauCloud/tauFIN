@@ -1,9 +1,9 @@
-#include <tau/net/endpoint.hpp>
-
 #include <algorithm>
 #include <charconv>
 #include <format>
 #include <stdexcept>
+
+#include <tau/net/endpoint.hpp>
 
 namespace tau::net
 {
@@ -58,8 +58,8 @@ std::expected<ipv6_address, std::string> parse_ipv6(std::string_view text)
         auto& groups = compressed ? tail : head;
         auto& count = compressed ? tail_count : head_count;
         const auto separator = text.find(':', position);
-        const auto piece = text.substr(position, separator == std::string_view::npos ? std::string_view::npos
-                                                                                       : separator - position);
+        const auto piece =
+            text.substr(position, separator == std::string_view::npos ? std::string_view::npos : separator - position);
         if (piece.find('.') != std::string_view::npos)
         {
             if (separator != std::string_view::npos || count + 2 > 8)
@@ -78,8 +78,8 @@ std::expected<ipv6_address, std::string> parse_ipv6(std::string_view text)
         }
         unsigned value = 0;
         const auto [next, error] = std::from_chars(piece.data(), piece.data() + piece.size(), value, 16);
-        if (piece.empty() || piece.size() > 4 || error != std::errc{} || next != piece.data() + piece.size() ||
-            count == 8)
+        if (piece.empty() || piece.size() > 4 || error != std::errc{} || next != piece.data() + piece.size()
+            || count == 8)
         {
             return std::unexpected("invalid IPv6 address");
         }
@@ -142,11 +142,16 @@ std::string format_ipv6(const ipv6_address& address)
         groups[i] = static_cast<std::uint16_t>(address.bytes[2 * i] << 8 | address.bytes[2 * i + 1]);
     }
     // RFC 5952 section 5: IPv4-mapped addresses keep the dotted IPv4 tail.
-    if (std::all_of(address.bytes.begin(), address.bytes.begin() + 10, [](std::uint8_t b) { return b == 0; }) &&
-        address.bytes[10] == 0xff && address.bytes[11] == 0xff)
+    if (std::all_of(address.bytes.begin(), address.bytes.begin() + 10, [](std::uint8_t b) { return b == 0; })
+        && address.bytes[10] == 0xff && address.bytes[11] == 0xff)
     {
-        return std::format("::ffff:{}.{}.{}.{}", address.bytes[12], address.bytes[13], address.bytes[14],
-                           address.bytes[15]);
+        return std::format(
+            "::ffff:{}.{}.{}.{}",
+            address.bytes[12],
+            address.bytes[13],
+            address.bytes[14],
+            address.bytes[15]
+        );
     }
     // RFC 5952: compress the longest run (length >= 2) of zero groups, the first one on ties.
     std::size_t best_start = 8, best_length = 0;

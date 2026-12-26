@@ -15,8 +15,15 @@ namespace tau::tun::detail
 class byte_ring
 {
 public:
-    [[nodiscard]] std::size_t size() const noexcept { return size_; }
-    [[nodiscard]] bool empty() const noexcept { return size_ == 0; }
+    [[nodiscard]] std::size_t size() const noexcept
+    {
+        return size_;
+    }
+
+    [[nodiscard]] bool empty() const noexcept
+    {
+        return size_ == 0;
+    }
 
     void append(std::span<const std::byte> data)
     {
@@ -57,7 +64,10 @@ public:
     }
 
 private:
-    [[nodiscard]] std::size_t mask() const noexcept { return capacity_ - 1; }
+    [[nodiscard]] std::size_t mask() const noexcept
+    {
+        return capacity_ - 1;
+    }
 
     void reserve(std::size_t wanted)
     {

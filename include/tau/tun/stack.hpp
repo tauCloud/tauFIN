@@ -1,7 +1,5 @@
 #pragma once
 
-#include <tau/tun/address.hpp>
-
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -11,6 +9,8 @@
 #include <span>
 #include <system_error>
 #include <vector>
+
+#include <tau/tun/address.hpp>
 
 namespace tau::tun
 {
@@ -22,7 +22,7 @@ using connection_id = std::uint64_t;
 
 enum class tcp_state
 {
-    syn_pending,  ///< SYN received, waiting for tcp_accept() or tcp_reject().
+    syn_pending, ///< SYN received, waiting for tcp_accept() or tcp_reject().
     syn_sent,
     syn_received,
     established,
@@ -37,9 +37,9 @@ enum class tcp_state
 
 enum class close_reason
 {
-    normal,  ///< Both directions finished.
-    reset,   ///< The peer sent RST.
-    timeout, ///< Retransmissions or the handshake gave up.
+    normal,      ///< Both directions finished.
+    reset,       ///< The peer sent RST.
+    timeout,     ///< Retransmissions or the handshake gave up.
     refused,     ///< Active open answered with RST.
     unreachable, ///< The handshake was answered with an ICMP destination-unreachable or time-exceeded error.
 };
@@ -173,21 +173,21 @@ struct stack_statistics
     std::uint64_t packets_in = 0;
     std::uint64_t packets_out = 0;
     std::uint64_t dropped_malformed = 0;
-    std::uint64_t dropped_fragments = 0;     ///< Fragments discarded by reassembly limits, overlap or timeout.
+    std::uint64_t dropped_fragments = 0; ///< Fragments discarded by reassembly limits, overlap or timeout.
     std::uint64_t reassembled_datagrams = 0;
     std::uint64_t dropped_unsupported = 0;
     std::uint64_t tcp_resets_sent = 0;
     std::uint64_t tcp_retransmissions = 0;
-    std::uint64_t tcp_paws_rejected = 0;  ///< Segments with an old timestamp (RFC 7323 PAWS).
+    std::uint64_t tcp_paws_rejected = 0; ///< Segments with an old timestamp (RFC 7323 PAWS).
     /// Loss recoveries undone because the original segment arrived after all: the ACK for the retransmitted
     /// data echoed the original's timestamp (Eifel detection, RFC 3522; response as in RFC 4015).
     std::uint64_t tcp_spurious_recoveries = 0;
     std::uint64_t tcp_keepalive_probes = 0;
     std::uint64_t icmp_errors_applied = 0; ///< ICMP errors that matched a connection (PMTU, unreachable).
-    std::uint64_t tcp_connections = 0; ///< Currently tracked, including TIME-WAIT.
-    std::uint64_t udp_sessions = 0;    ///< Currently open.
-    std::uint64_t udp_filtered = 0;    ///< udp_send() calls refused by a session's filtering.
-    std::uint64_t icmp_errors_sent = 0; ///< icmp_unreachable() and tcp_reject() with a reason.
+    std::uint64_t tcp_connections = 0;     ///< Currently tracked, including TIME-WAIT.
+    std::uint64_t udp_sessions = 0;        ///< Currently open.
+    std::uint64_t udp_filtered = 0;        ///< udp_send() calls refused by a session's filtering.
+    std::uint64_t icmp_errors_sent = 0;    ///< icmp_unreachable() and tcp_reject() with a reason.
 };
 
 /// One TCP connection's state for diagnostics, in the manner of TCP_INFO.
@@ -222,8 +222,12 @@ struct tcp_status
 [[nodiscard]] std::size_t flow_shard(std::span<const std::byte> packet, std::size_t count) noexcept;
 /// The same choice for a flow given by its endpoints: the stack for tcp_connect(local, remote) is
 /// `flow_shard(ip_protocol::tcp, remote, local, count)`, since the device sends from `remote` to `local`.
-[[nodiscard]] std::size_t flow_shard(std::uint8_t protocol, const endpoint& device_side, const endpoint& remote,
-                                     std::size_t count) noexcept;
+[[nodiscard]] std::size_t flow_shard(
+    std::uint8_t protocol,
+    const endpoint& device_side,
+    const endpoint& remote,
+    std::size_t count
+) noexcept;
 
 /// A sans-I/O userspace TCP/IP stack for a TUN device.
 ///
@@ -264,8 +268,11 @@ public:
     /// handle is released without an event.
     void tcp_reject(connection_id id, std::optional<unreachable_reason> reason = std::nullopt);
     /// Open a connection from `local` (impersonated) to `remote` (behind the device).
-    [[nodiscard]] std::expected<connection_id, std::errc> tcp_connect(const endpoint& local, const endpoint& remote,
-                                                                     time_point now);
+    [[nodiscard]] std::expected<connection_id, std::errc> tcp_connect(
+        const endpoint& local,
+        const endpoint& remote,
+        time_point now
+    );
     /// Queue bytes; returns how many fit in the send buffer (0 when full or the connection cannot send).
     std::size_t tcp_send(connection_id id, std::span<const std::byte> data, time_point now);
     /// Read received bytes; returns 0 when nothing is available (check tcp_eof()).
@@ -288,8 +295,12 @@ public:
     /// session, the session's filtering decides whether `source` may reply, and a reply keeps the session alive.
     /// Without a session the datagram is sent as is: the stack is not a firewall. Returns false if it was
     /// filtered, exceeds the 65,507-byte UDP limit, or the addresses differ in version.
-    bool udp_send(const endpoint& source, const endpoint& destination, std::span<const std::byte> payload,
-                  time_point now);
+    bool udp_send(
+        const endpoint& source,
+        const endpoint& destination,
+        std::span<const std::byte> payload,
+        time_point now
+    );
     /// End a UDP session early (the application's outbound socket failed, say). No event is reported.
     void udp_close(connection_id id);
 
@@ -297,8 +308,12 @@ public:
     /// an ICMP or ICMPv6 destination-unreachable error quoting the headers of that flow, so the sending socket
     /// gets the error (ECONNREFUSED for `port` on a connected UDP socket, for example). Returns false for
     /// mismatched address versions.
-    bool icmp_unreachable(std::uint8_t protocol, const endpoint& device_side, const endpoint& remote,
-                          unreachable_reason reason);
+    bool icmp_unreachable(
+        std::uint8_t protocol,
+        const endpoint& device_side,
+        const endpoint& remote,
+        unreachable_reason reason
+    );
 
     [[nodiscard]] const stack_statistics& statistics() const noexcept;
 

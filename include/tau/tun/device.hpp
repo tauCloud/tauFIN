@@ -1,7 +1,5 @@
 #pragma once
 
-#include <tau/tun/address.hpp>
-
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -12,6 +10,8 @@
 #include <string_view>
 #include <system_error>
 #include <vector>
+
+#include <tau/tun/address.hpp>
 
 namespace tau::tun
 {
@@ -106,8 +106,8 @@ struct device_config
 
 struct device_statistics
 {
-    bool offload = false;            ///< Linux segmentation offload is in use (device_config::offload).
-    std::uint64_t offload_reads = 0; ///< TSO packets from the kernel split into segments.
+    bool offload = false;             ///< Linux segmentation offload is in use (device_config::offload).
+    std::uint64_t offload_reads = 0;  ///< TSO packets from the kernel split into segments.
     std::uint64_t offload_writes = 0; ///< Merged writes of several segments.
 };
 
@@ -125,8 +125,12 @@ public:
 
     /// Wrap a descriptor configured by the system (Android VpnService, iOS NEPacketTunnelProvider). The
     /// descriptor is switched to non-blocking mode. With `take_ownership` it is closed by the device.
-    [[nodiscard]] static std::expected<device, std::error_code> adopt(native_handle descriptor, framing packet_framing,
-                                                                     std::uint16_t mtu, bool take_ownership);
+    [[nodiscard]] static std::expected<device, std::error_code> adopt(
+        native_handle descriptor,
+        framing packet_framing,
+        std::uint16_t mtu,
+        bool take_ownership
+    );
 
 #if defined(__APPLE__)
     /// Find the utun descriptor of an iOS/macOS Network Extension packet tunnel provider.
@@ -175,8 +179,10 @@ public:
     /// virtual network prefixes). Routes in both sets stay untouched; new ones are added before old ones are
     /// removed, so traffic always has a route. On error some routes may already have changed: call it again.
     /// `operation_not_supported` for adopted descriptors, whose routes the system VPN framework owns.
-    [[nodiscard]] std::error_code set_routes(const std::vector<ip_prefix>& routes,
-                                             const std::vector<ip_prefix>& excluded_routes);
+    [[nodiscard]] std::error_code set_routes(
+        const std::vector<ip_prefix>& routes,
+        const std::vector<ip_prefix>& excluded_routes
+    );
     /// The routes currently installed: `routes` minus the exclusions, with /0 split into halves unless Linux
     /// policy routing is used.
     [[nodiscard]] const std::vector<ip_prefix>& installed_routes() const noexcept;
@@ -196,7 +202,8 @@ public:
     /// rest can be retried or dropped); `operation_would_block` only if none fit. With Linux offload, runs of
     /// TCP segments of one connection go out as single GSO writes.
     [[nodiscard]] std::expected<std::size_t, std::error_code> write_batch(
-        std::span<const std::span<const std::byte>> packets);
+        std::span<const std::span<const std::byte>> packets
+    );
 
     /// Counters of this queue (like read() and write(), not for concurrent use).
     [[nodiscard]] device_statistics statistics() const noexcept;

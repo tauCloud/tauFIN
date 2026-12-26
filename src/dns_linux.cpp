@@ -6,12 +6,14 @@
 #include <array>
 #include <cerrno>
 #include <cstdio>
-#include <fcntl.h>
 #include <fstream>
-#include <spawn.h>
+
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
+#include <spawn.h>
 
 extern char** environ;
 
@@ -56,8 +58,8 @@ int run(const std::vector<std::string>& arguments)
 bool resolved_running()
 {
     struct stat info{};
-    return ::stat("/run/systemd/resolve", &info) == 0 && S_ISDIR(info.st_mode) &&
-           run({"resolvectl", "status", "--no-pager"}) == 0;
+    return ::stat("/run/systemd/resolve", &info) == 0 && S_ISDIR(info.st_mode)
+           && run({"resolvectl", "status", "--no-pager"}) == 0;
 }
 
 std::error_code apply_resolved(device::implementation& impl, const dns_settings& settings)
@@ -82,8 +84,8 @@ std::error_code apply_resolved(device::implementation& impl, const dns_settings&
     {
         domains.push_back(domain);
     }
-    const std::vector<std::string> route{"resolvectl", "default-route", link,
-                                         settings.match_domains.empty() ? "yes" : "no"};
+    const std::vector<std::string>
+        route{"resolvectl", "default-route", link, settings.match_domains.empty() ? "yes" : "no"};
     const std::array<const std::vector<std::string>*, 3> commands{&dns, &domains, &route};
     for (const auto* command : commands)
     {

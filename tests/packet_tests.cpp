@@ -1,10 +1,9 @@
-#include <doctest/doctest.h>
-
-#include <tau/tun/packet.hpp>
-
 #include <cstring>
 #include <string_view>
 #include <vector>
+
+#include <doctest/doctest.h>
+#include <tau/tun/packet.hpp>
 
 using namespace tau::tun;
 using namespace std::string_view_literals;
@@ -184,8 +183,15 @@ TEST_CASE("fragment builders and fragment metadata")
     }
     // An atomic IPv6 fragment (offset 0, no more fragments) is an ordinary packet.
     std::vector<std::vector<std::byte>> single;
-    build_fragments(single, client6.address, server6.address, ip_protocol::udp, std::span(transport).first(16), 1,
-                    1500);
+    build_fragments(
+        single,
+        client6.address,
+        server6.address,
+        ip_protocol::udp,
+        std::span(transport).first(16),
+        1,
+        1500
+    );
     REQUIRE(single.size() == 1);
     auto ip = parse_ip(single[0]);
     REQUIRE(ip);
@@ -218,12 +224,14 @@ TEST_CASE("IPv6 extension headers are skipped")
 
 TEST_CASE("fast checksum matches a byte-wise reference on random data")
 {
-    const auto reference = [](std::span<const std::byte> data, std::uint32_t sum) {
+    const auto reference = [](std::span<const std::byte> data, std::uint32_t sum)
+    {
         std::uint64_t total = sum;
         for (std::size_t i = 0; i + 1 < data.size(); i += 2)
         {
-            total += static_cast<std::uint32_t>(std::to_integer<std::uint8_t>(data[i]) << 8 |
-                                                std::to_integer<std::uint8_t>(data[i + 1]));
+            total += static_cast<std::uint32_t>(
+                std::to_integer<std::uint8_t>(data[i]) << 8 | std::to_integer<std::uint8_t>(data[i + 1])
+            );
         }
         if (data.size() % 2)
         {
@@ -254,7 +262,8 @@ TEST_CASE("fast checksum matches a byte-wise reference on random data")
     }
     // Chained partial sums over even-length pieces equal one sum over the whole.
     const auto whole = checksum_fold(checksum_partial(std::span(data).first(4000)));
-    const auto chained =
-        checksum_fold(checksum_partial(std::span(data).subspan(1000, 3000), checksum_partial(std::span(data).first(1000))));
+    const auto chained = checksum_fold(
+        checksum_partial(std::span(data).subspan(1000, 3000), checksum_partial(std::span(data).first(1000)))
+    );
     CHECK(whole == chained);
 }

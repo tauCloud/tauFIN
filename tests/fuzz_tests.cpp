@@ -1,9 +1,9 @@
-#include <doctest/doctest.h>
-
 #include "fuzz_targets.hpp"
 
 #include <cstdlib>
 #include <random>
+
+#include <doctest/doctest.h>
 
 using namespace tau::tun;
 
@@ -40,11 +40,17 @@ std::vector<std::vector<std::byte>> seeds()
         data.sack[1] = {7000, 8000};
         build_tcp(out.emplace_back(), a, b, data, payload);
         build_udp(out.emplace_back(), a, b, payload);
-        build_icmp(out.emplace_back(), a.address, b.address, a.address.version == ip_version::v4 ? 8 : 128, 0,
-                   payload);
+        build_icmp(out.emplace_back(), a.address, b.address, a.address.version == ip_version::v4 ? 8 : 128, 0, payload);
         std::vector<std::vector<std::byte>> fragments;
-        build_fragments(fragments, a.address, b.address, ip_protocol::udp,
-                        std::vector<std::byte>(3000, std::byte{1}), 77, 1280);
+        build_fragments(
+            fragments,
+            a.address,
+            b.address,
+            ip_protocol::udp,
+            std::vector<std::byte>(3000, std::byte{1}),
+            77,
+            1280
+        );
         out.insert(out.end(), fragments.begin(), fragments.end());
         // An ICMP error quoting a TCP segment.
         std::vector<std::byte> body(4);
@@ -89,23 +95,27 @@ TEST_CASE("mutated packets never crash the parsers, the GSO code or the stack")
         }
         switch (random() % 4)
         {
-        case 0:
-            input.resize(1 + random() % input.size());
-            break;
-        case 1:
-            input.resize(input.size() + random() % 64, static_cast<std::byte>(random()));
-            break;
-        case 2: {
-            const auto& other = base[random() % base.size()];
-            const auto at = random() % input.size();
-            const auto from = random() % other.size();
-            const auto count = std::min<std::size_t>(other.size() - from, random() % 64);
-            input.insert(input.begin() + static_cast<std::ptrdiff_t>(at), other.begin() + static_cast<std::ptrdiff_t>(from),
-                         other.begin() + static_cast<std::ptrdiff_t>(from + count));
-            break;
-        }
-        default:
-            break;
+            case 0:
+                input.resize(1 + random() % input.size());
+                break;
+            case 1:
+                input.resize(input.size() + random() % 64, static_cast<std::byte>(random()));
+                break;
+            case 2:
+            {
+                const auto& other = base[random() % base.size()];
+                const auto at = random() % input.size();
+                const auto from = random() % other.size();
+                const auto count = std::min<std::size_t>(other.size() - from, random() % 64);
+                input.insert(
+                    input.begin() + static_cast<std::ptrdiff_t>(at),
+                    other.begin() + static_cast<std::ptrdiff_t>(from),
+                    other.begin() + static_cast<std::ptrdiff_t>(from + count)
+                );
+                break;
+            }
+            default:
+                break;
         }
         fuzz::one_input(input);
     }

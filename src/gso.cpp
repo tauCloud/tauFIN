@@ -1,10 +1,10 @@
 #include "gso.hpp"
 
-#include <tau/tun/packet.hpp>
-
 #include <algorithm>
 #include <cstring>
 #include <optional>
+
+#include <tau/tun/packet.hpp>
 
 namespace tau::tun::detail
 {
@@ -12,8 +12,9 @@ namespace
 {
 std::uint16_t load16(std::span<const std::byte> bytes, std::size_t at) noexcept
 {
-    return static_cast<std::uint16_t>((std::to_integer<unsigned>(bytes[at]) << 8) |
-                                      std::to_integer<unsigned>(bytes[at + 1]));
+    return static_cast<std::uint16_t>(
+        (std::to_integer<unsigned>(bytes[at]) << 8) | std::to_integer<unsigned>(bytes[at + 1])
+    );
 }
 
 std::uint32_t load32(std::span<const std::byte> bytes, std::size_t at) noexcept
@@ -48,7 +49,11 @@ struct tcp_layout
     std::size_t total = 0;      // from the IP length field
     ip_address source;
     ip_address destination;
-    [[nodiscard]] std::size_t headers() const noexcept { return ip_header + tcp_header; }
+
+    [[nodiscard]] std::size_t headers() const noexcept
+    {
+        return ip_header + tcp_header;
+    }
 };
 
 void fix_ip_header(std::span<std::byte> packet, const tcp_layout& layout, std::size_t total, std::uint16_t id)
@@ -67,7 +72,10 @@ void fix_ip_header(std::span<std::byte> packet, const tcp_layout& layout, std::s
 }
 
 // For UDP, `tcp_header` holds the 8-byte UDP header.
-std::optional<tcp_layout> layout_of(std::span<const std::byte> packet, std::uint8_t protocol = ip_protocol::tcp) noexcept
+std::optional<tcp_layout> layout_of(
+    std::span<const std::byte> packet,
+    std::uint8_t protocol = ip_protocol::tcp
+) noexcept
 {
     auto ip = parse_ip(packet);
     const std::size_t minimum = protocol == ip_protocol::tcp ? 20 : 8;
@@ -113,16 +121,24 @@ bool split_udp(const vnet_header& header, std::span<const std::byte> packet, std
         store16(datagram, udp + 4, static_cast<std::uint16_t>(8 + length));
         store16(datagram, udp + 6, 0);
         const auto udp_bytes = std::span<const std::byte>(datagram).subspan(udp);
-        const std::uint32_t sum = pseudo_header_sum(layout->source, layout->destination, ip_protocol::udp,
-                                                    static_cast<std::uint32_t>(udp_bytes.size()));
+        const std::uint32_t sum = pseudo_header_sum(
+            layout->source,
+            layout->destination,
+            ip_protocol::udp,
+            static_cast<std::uint32_t>(udp_bytes.size())
+        );
         std::uint16_t checksum = checksum_fold(checksum_partial(udp_bytes, sum));
         store16(datagram, udp + 6, checksum == 0 ? 0xffff : checksum);
     }
     return true;
 }
 
-std::size_t coalesce_udp(std::span<const std::span<const std::byte>> packets, const tcp_layout& first,
-                         std::vector<std::byte>& out, std::size_t max_size)
+std::size_t coalesce_udp(
+    std::span<const std::span<const std::byte>> packets,
+    const tcp_layout& first,
+    std::vector<std::byte>& out,
+    std::size_t max_size
+)
 {
     const std::size_t headers = first.headers();
     const std::size_t udp = first.ip_header;
@@ -132,7 +148,8 @@ std::size_t coalesce_udp(std::span<const std::span<const std::byte>> packets, co
     {
         return 1;
     }
-    const auto same_headers = [&](std::span<const std::byte> other) {
+    const auto same_headers = [&](std::span<const std::byte> other)
+    {
         for (std::size_t i = 0; i < headers; ++i)
         {
             if (first.v4 && (i == 2 || i == 3 || i == 4 || i == 5 || i == 10 || i == 11))
@@ -159,8 +176,8 @@ std::size_t coalesce_udp(std::span<const std::span<const std::byte>> packets, co
     for (; count < packets.size() && count < max_udp_segments; ++count)
     {
         const auto& candidate = packets[count];
-        if (candidate.size() <= headers || candidate.size() - headers > size ||
-            total + candidate.size() - headers > max_size || !same_headers(candidate))
+        if (candidate.size() <= headers || candidate.size() - headers > size
+            || total + candidate.size() - headers > max_size || !same_headers(candidate))
         {
             break;
         }
@@ -201,8 +218,8 @@ std::size_t coalesce_udp(std::span<const std::span<const std::byte>> packets, co
     // The kernel's UDP segmentation adjusts length and checksum per datagram from the totals (as wireguard-go
     // and the kernel's own UDP GRO leave them).
     store16(packet, udp + 4, static_cast<std::uint16_t>(total - udp));
-    const std::uint32_t pseudo = pseudo_header_sum(first.source, first.destination, ip_protocol::udp,
-                                                   static_cast<std::uint32_t>(total - udp));
+    const std::uint32_t pseudo =
+        pseudo_header_sum(first.source, first.destination, ip_protocol::udp, static_cast<std::uint32_t>(total - udp));
     store16(packet, udp + 6, static_cast<std::uint16_t>(~checksum_fold(pseudo)));
     return count;
 }
@@ -299,15 +316,23 @@ bool gso_split(const vnet_header& header, std::span<const std::byte> packet, std
         segment[tcp + 13] = static_cast<std::byte>(segment_flags);
         store16(segment, tcp + 16, 0);
         const auto tcp_bytes = std::span<const std::byte>(segment).subspan(tcp);
-        std::uint32_t sum = pseudo_header_sum(layout->source, layout->destination, ip_protocol::tcp,
-                                              static_cast<std::uint32_t>(tcp_bytes.size()));
+        std::uint32_t sum = pseudo_header_sum(
+            layout->source,
+            layout->destination,
+            ip_protocol::tcp,
+            static_cast<std::uint32_t>(tcp_bytes.size())
+        );
         store16(segment, tcp + 16, checksum_fold(checksum_partial(tcp_bytes, sum)));
     }
     return true;
 }
 
-std::size_t gso_coalesce(std::span<const std::span<const std::byte>> packets, std::vector<std::byte>& out,
-                         std::size_t max_size, bool udp)
+std::size_t gso_coalesce(
+    std::span<const std::span<const std::byte>> packets,
+    std::vector<std::byte>& out,
+    std::size_t max_size,
+    bool udp
+)
 {
     if (packets.size() < 2)
     {
@@ -336,7 +361,8 @@ std::size_t gso_coalesce(std::span<const std::span<const std::byte>> packets, st
     }
     // Header bytes that must match: everything except the IP lengths, identification and checksum, and the
     // TCP sequence number and checksum.
-    const auto same_headers = [&](std::span<const std::byte> other) {
+    const auto same_headers = [&](std::span<const std::byte> other)
+    {
         for (std::size_t i = 0; i < headers; ++i)
         {
             if (first->v4 && (i == 2 || i == 3 || i == 4 || i == 5 || i == 10 || i == 11))
@@ -370,14 +396,14 @@ std::size_t gso_coalesce(std::span<const std::span<const std::byte>> packets, st
     for (; count < packets.size(); ++count)
     {
         const auto& candidate = packets[count];
-        if (candidate.size() <= headers || candidate.size() - headers > mss ||
-            total + candidate.size() - headers > max_size || !same_headers(candidate))
+        if (candidate.size() <= headers || candidate.size() - headers > mss
+            || total + candidate.size() - headers > max_size || !same_headers(candidate))
         {
             break;
         }
         const auto layout = layout_of(candidate);
-        if (!layout || layout->headers() != headers || layout->total != candidate.size() ||
-            load32(candidate, tcp + 4) != next_seq)
+        if (!layout || layout->headers() != headers || layout->total != candidate.size()
+            || load32(candidate, tcp + 4) != next_seq)
         {
             break;
         }
@@ -431,8 +457,8 @@ std::size_t gso_coalesce(std::span<const std::span<const std::byte>> packets, st
     }
     // The checksum field carries the pseudo-header sum over the whole segment; the kernel completes it per
     // segment (CHECKSUM_PARTIAL).
-    const std::uint32_t pseudo = pseudo_header_sum(first->source, first->destination, ip_protocol::tcp,
-                                                   static_cast<std::uint32_t>(total - tcp));
+    const std::uint32_t pseudo =
+        pseudo_header_sum(first->source, first->destination, ip_protocol::tcp, static_cast<std::uint32_t>(total - tcp));
     store16(packet, tcp + 16, static_cast<std::uint16_t>(~checksum_fold(pseudo)));
     return count;
 }

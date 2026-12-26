@@ -8,9 +8,10 @@
 #include "device_impl.hpp"
 
 #include <cerrno>
+#include <cstring>
 #include <expected>
 #include <optional>
-#include <cstring>
+
 #include <net/if.h>
 #include <net/if_dl.h>
 #include <net/route.h>
@@ -43,8 +44,13 @@ inline void fill_sockaddr(const ip_address& address, sockaddr_storage& out, sock
 
 /// One PF_ROUTE request for `prefix`: through `gateway` when given (RTF_GATEWAY unless it is a link address),
 /// otherwise through interface `index`. `scoped` adds RTF_IFSCOPE with `index` as the scope (macOS).
-inline std::error_code route_request(int type, const ip_prefix& prefix, std::uint32_t index,
-                                     const sockaddr_storage* gateway, bool scoped)
+inline std::error_code route_request(
+    int type,
+    const ip_prefix& prefix,
+    std::uint32_t index,
+    const sockaddr_storage* gateway,
+    bool scoped
+)
 {
 #if defined(__APPLE__)
     constexpr std::size_t align = sizeof(std::uint32_t); // Darwin aligns route sockaddrs to 32 bits
@@ -133,8 +139,11 @@ inline std::error_code delete_interface_route(const ip_prefix& prefix, std::uint
 }
 
 /// device::set_routes() for interface routes through `index`.
-inline std::error_code change_interface_routes(std::uint32_t index, const std::vector<ip_prefix>& add,
-                                               const std::vector<ip_prefix>& remove)
+inline std::error_code change_interface_routes(
+    std::uint32_t index,
+    const std::vector<ip_prefix>& add,
+    const std::vector<ip_prefix>& remove
+)
 {
     for (const auto& prefix : add)
     {
@@ -160,6 +169,7 @@ struct bsd_default_route
     std::uint32_t index = 0;
     std::optional<sockaddr_storage> gateway;
 };
+
 std::expected<bsd_default_route, std::error_code> find_default_route(ip_version version, std::uint32_t exclude_index);
 } // namespace tau::tun::detail
 

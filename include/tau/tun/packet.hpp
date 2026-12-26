@@ -1,7 +1,5 @@
 #pragma once
 
-#include <tau/tun/address.hpp>
-
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -10,6 +8,8 @@
 #include <span>
 #include <utility>
 #include <vector>
+
+#include <tau/tun/address.hpp>
 
 namespace tau::tun
 {
@@ -85,12 +85,15 @@ struct tcp_segment
     tcp_options options;
     std::span<const std::byte> payload;
 
-    [[nodiscard]] bool has(std::uint8_t flag) const noexcept { return (flags & flag) != 0; }
+    [[nodiscard]] bool has(std::uint8_t flag) const noexcept
+    {
+        return (flags & flag) != 0;
+    }
+
     /// Sequence space consumed: payload plus one each for SYN and FIN.
     [[nodiscard]] std::uint32_t sequence_length() const noexcept
     {
-        return static_cast<std::uint32_t>(payload.size()) + (has(tcp_flag::syn) ? 1 : 0) +
-               (has(tcp_flag::fin) ? 1 : 0);
+        return static_cast<std::uint32_t>(payload.size()) + (has(tcp_flag::syn) ? 1 : 0) + (has(tcp_flag::fin) ? 1 : 0);
     }
 };
 
@@ -137,22 +140,53 @@ struct tcp_header
 
 /// Build complete IP packets into `out` (cleared first). IPv4 packets carry DF and identification 0
 /// (RFC 6864 atomic datagrams). Addresses must share one IP version.
-void build_tcp(std::vector<std::byte>& out, const endpoint& source, const endpoint& destination,
-               const tcp_header& header, std::span<const std::byte> payload, std::uint8_t hop_limit = 64);
-void build_udp(std::vector<std::byte>& out, const endpoint& source, const endpoint& destination,
-               std::span<const std::byte> payload, std::uint8_t hop_limit = 64);
+void build_tcp(
+    std::vector<std::byte>& out,
+    const endpoint& source,
+    const endpoint& destination,
+    const tcp_header& header,
+    std::span<const std::byte> payload,
+    std::uint8_t hop_limit = 64
+);
+void build_udp(
+    std::vector<std::byte>& out,
+    const endpoint& source,
+    const endpoint& destination,
+    std::span<const std::byte> payload,
+    std::uint8_t hop_limit = 64
+);
 /// ICMPv4 or ICMPv6 by address version; `body` follows the type/code/checksum header.
-void build_icmp(std::vector<std::byte>& out, const ip_address& source, const ip_address& destination,
-                std::uint8_t type, std::uint8_t code, std::span<const std::byte> body, std::uint8_t hop_limit = 64);
+void build_icmp(
+    std::vector<std::byte>& out,
+    const ip_address& source,
+    const ip_address& destination,
+    std::uint8_t type,
+    std::uint8_t code,
+    std::span<const std::byte> body,
+    std::uint8_t hop_limit = 64
+);
 
 /// A complete IP packet around an already built transport payload (DF set for IPv4).
-void build_ip(std::vector<std::byte>& out, const ip_address& source, const ip_address& destination,
-              std::uint8_t protocol, std::span<const std::byte> payload, std::uint8_t hop_limit = 64);
+void build_ip(
+    std::vector<std::byte>& out,
+    const ip_address& source,
+    const ip_address& destination,
+    std::uint8_t protocol,
+    std::span<const std::byte> payload,
+    std::uint8_t hop_limit = 64
+);
 /// Split a transport payload into IP fragments that each fit in `mtu`: IPv4 fragmentation, or IPv6 Fragment
 /// headers (source fragmentation). `out` receives one packet per fragment.
-void build_fragments(std::vector<std::vector<std::byte>>& out, const ip_address& source,
-                     const ip_address& destination, std::uint8_t protocol, std::span<const std::byte> payload,
-                     std::uint32_t identification, std::uint16_t mtu, std::uint8_t hop_limit = 64);
+void build_fragments(
+    std::vector<std::vector<std::byte>>& out,
+    const ip_address& source,
+    const ip_address& destination,
+    std::uint8_t protocol,
+    std::span<const std::byte> payload,
+    std::uint32_t identification,
+    std::uint16_t mtu,
+    std::uint8_t hop_limit = 64
+);
 
 /// Size of the IP header the builders write for `version`.
 [[nodiscard]] constexpr std::size_t ip_header_size(ip_version version) noexcept
@@ -164,6 +198,10 @@ void build_fragments(std::vector<std::vector<std::byte>>& out, const ip_address&
 /// so only the last span of a sum may be odd.
 [[nodiscard]] std::uint32_t checksum_partial(std::span<const std::byte> data, std::uint32_t sum = 0) noexcept;
 [[nodiscard]] std::uint16_t checksum_fold(std::uint32_t sum) noexcept;
-[[nodiscard]] std::uint32_t pseudo_header_sum(const ip_address& source, const ip_address& destination,
-                                              std::uint8_t protocol, std::uint32_t length) noexcept;
+[[nodiscard]] std::uint32_t pseudo_header_sum(
+    const ip_address& source,
+    const ip_address& destination,
+    std::uint8_t protocol,
+    std::uint32_t length
+) noexcept;
 } // namespace tau::tun

@@ -1,7 +1,8 @@
 #pragma once
 
-#include <tau/net/endpoint.hpp>
 #include <optional>
+
+#include <tau/net/endpoint.hpp>
 
 namespace tau::net
 {

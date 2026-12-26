@@ -7,16 +7,16 @@
 #include "netlink_linux.hpp"
 
 // <net/if.h> before the kernel headers so glibc's libc-compat suppresses duplicate definitions.
-#include <net/if.h>
-
 #include <algorithm>
 #include <cerrno>
 #include <cstring>
+
 #include <fcntl.h>
 #include <linux/fib_rules.h>
 #include <linux/if_tun.h>
 #include <linux/netlink.h>
 #include <linux/rtnetlink.h>
+#include <net/if.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/uio.h>
@@ -39,8 +39,9 @@ std::expected<int, std::error_code> open_tun_queue(std::string& name, bool multi
         return std::unexpected(os_error());
     }
     ifreq request{};
-    request.ifr_flags = static_cast<short>(IFF_TUN | IFF_NO_PI | (multi_queue ? IFF_MULTI_QUEUE : 0) |
-                                           (vnet_header ? IFF_VNET_HDR : 0));
+    request.ifr_flags = static_cast<short>(
+        IFF_TUN | IFF_NO_PI | (multi_queue ? IFF_MULTI_QUEUE : 0) | (vnet_header ? IFF_VNET_HDR : 0)
+    );
     std::strncpy(request.ifr_name, name.empty() ? "tau%d" : name.c_str(), IFNAMSIZ - 1);
     if (::ioctl(fd, TUNSETIFF, &request) < 0)
     {
@@ -77,7 +78,6 @@ std::error_code errno_code(int value = errno) noexcept
     }
     return {value, std::generic_category()};
 }
-
 
 int address_family(ip_version version) noexcept
 {
@@ -160,8 +160,13 @@ std::error_code add_policy_rules(const linux_policy_routing& policy, const std::
 }
 
 // Add (RTM_NEWROUTE) or delete (RTM_DELROUTE) an on-link route through interface `index` in `table`.
-std::error_code change_route(netlink& nl, std::uint16_t type, const ip_prefix& prefix, std::uint32_t index,
-                             std::uint32_t table)
+std::error_code change_route(
+    netlink& nl,
+    std::uint16_t type,
+    const ip_prefix& prefix,
+    std::uint32_t index,
+    std::uint32_t table
+)
 {
     rtmsg route{};
     route.rtm_family = static_cast<unsigned char>(address_family(prefix.address.version));
@@ -233,9 +238,13 @@ bool uses(const std::vector<ip_prefix>& routes, ip_version version)
 }
 
 // device::set_routes(): routes first, then the policy rules of address families that gained or lost routes.
-std::error_code update_routes(std::uint32_t index, const std::optional<linux_policy_routing>& policy,
-                              const std::vector<ip_prefix>& add, const std::vector<ip_prefix>& remove,
-                              const std::vector<ip_prefix>& all)
+std::error_code update_routes(
+    std::uint32_t index,
+    const std::optional<linux_policy_routing>& policy,
+    const std::vector<ip_prefix>& add,
+    const std::vector<ip_prefix>& remove,
+    const std::vector<ip_prefix>& all
+)
 {
     netlink nl;
     if (!nl.valid())
@@ -397,8 +406,10 @@ std::expected<void, std::error_code> offload_write(device::implementation& impl,
     }
 }
 
-std::expected<std::size_t, std::error_code> offload_write_batch(device::implementation& impl,
-                                                                std::span<const std::span<const std::byte>> packets)
+std::expected<std::size_t, std::error_code> offload_write_batch(
+    device::implementation& impl,
+    std::span<const std::span<const std::byte>> packets
+)
 {
     auto& state = *impl.offload;
     std::size_t written = 0;
@@ -501,8 +512,10 @@ std::expected<implementation_ptr, std::error_code> create_device(const device_co
         return std::unexpected(error);
     }
     impl->route_change = [index = impl->index, policy = config.policy_routing](
-                             const std::vector<ip_prefix>& add, const std::vector<ip_prefix>& remove,
-                             const std::vector<ip_prefix>& all) { return update_routes(index, policy, add, remove, all); };
+                             const std::vector<ip_prefix>& add,
+                             const std::vector<ip_prefix>& remove,
+                             const std::vector<ip_prefix>& all
+                         ) { return update_routes(index, policy, add, remove, all); };
     return impl;
 #endif
 }

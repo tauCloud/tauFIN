@@ -1,5 +1,6 @@
-#include <tau/net/listen.hpp>
 #include <format>
+
+#include <tau/net/listen.hpp>
 
 namespace tau::net
 {

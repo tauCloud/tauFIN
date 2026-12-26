@@ -1,9 +1,9 @@
-#include <doctest/doctest.h>
-
 #include "cubic.hpp"
 
 #include <algorithm>
 #include <cmath>
+
+#include <doctest/doctest.h>
 
 using namespace tau::tun;
 using namespace std::chrono_literals;
@@ -14,8 +14,13 @@ constexpr std::uint32_t mss = 1000;
 
 // Congestion avoidance under a steady ACK clock: every `rtt`, the whole window is acknowledged one segment at a
 // time. Returns cwnd after each round trip.
-std::vector<std::uint32_t> rounds(detail::cubic& cc, std::uint32_t cwnd, std::chrono::milliseconds rtt, int count,
-                                  time_point start = {})
+std::vector<std::uint32_t> rounds(
+    detail::cubic& cc,
+    std::uint32_t cwnd,
+    std::chrono::milliseconds rtt,
+    int count,
+    time_point start = {}
+)
 {
     std::vector<std::uint32_t> out;
     time_point now = start;
