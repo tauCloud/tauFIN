@@ -4,7 +4,7 @@
 -- Build standalone with xmake or include this directory from a parent project.
 if os.scriptdir() == os.projectdir() then
     set_project("tau_tun")
-    set_version("0.1.0")
+    set_version("0.1.0-alpha.1")
     set_xmakever("3.0.0")
     add_rules("mode.debug", "mode.release", "mode.releasedbg")
     set_languages("cxx23")

@@ -1,5 +1,7 @@
 # tauFIN
 
+[0.1.0 Alpha 1](RELEASE_NOTES.md) is a testing preview.
+
 **Framework for IP Networking**
 
 tauFIN connects virtual network interfaces to a userspace IPv4 and IPv6 stack. Applications can use the packet engine on its own or integrate a native TUN device with their event loop.
