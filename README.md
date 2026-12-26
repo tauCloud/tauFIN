@@ -14,6 +14,8 @@ The application chooses how to transport packets and which peers may exchange tr
 
 The [API guide](API.md) covers the `tau_tun` target, `tau::tun` namespace, platform setup and fuzz tests. The runtime has no package dependencies. The tests use doctest.
 
+Use `tau_endpoint` for text endpoints and numeric listener parsing. `tau_net` adds IP normalization, prefixes and interface routes. `tau_tun` adds the packet engine and device drivers. Only the last target opens TUN devices. The original endpoint API is available through the TIDE namespace aliases.
+
 ## Build and test
 
 Use Xmake 3 or later and a C++23 compiler.

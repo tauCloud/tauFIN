@@ -16,9 +16,12 @@ if os.scriptdir() == os.projectdir() then
         add_requires("doctest")
     end
 end
+includes("net")
 target("tau_tun")
     set_kind("static")
     add_files("src/*.cpp")
+    remove_files("src/address.cpp", "src/prefix.cpp", "src/route*.cpp")
+    add_deps("tau_net", {public = true})
     add_includedirs("include", {public = true})
     add_headerfiles("include/(tau/tun/**.hpp)")
     if is_plat("windows", "mingw") then
