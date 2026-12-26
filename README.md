@@ -12,6 +12,21 @@ tauFIN connects virtual network interfaces to a userspace IPv4 and IPv6 stack. A
 
 The application chooses how to transport packets and which peers may exchange traffic.
 
-## Status
+The [API guide](API.md) covers the `tau_tun` target, `tau::tun` namespace, platform setup and fuzz tests. The runtime has no package dependencies. The tests use doctest.
 
-This repository is being prepared for extraction. The [current implementation](https://github.com/tauCloud/tauEDGE/tree/bf26abeb8a3093207a5defbce70d31a6b39485a6/libs/tau_tun) lives in tauEDGE and can be built separately. No standalone tauFIN package has been published.
+## Build and test
+
+Use Xmake 3 or later and a C++23 compiler.
+
+```sh
+xmake f -m debug -y
+xmake build -a
+xmake test
+```
+
+## Licensing
+
+[MIT](LICENSE).
+
+
+The first extraction comes from [tauEDGE at bf26abe](https://github.com/tauCloud/tauEDGE/tree/bf26abeb8a3093207a5defbce70d31a6b39485a6). Earlier publications retain their original terms.
