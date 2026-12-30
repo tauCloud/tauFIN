@@ -1,13 +1,22 @@
 # tau_tun
 
-TUN devices and a userspace IPv4/IPv6/ICMP/UDP/TCP stack for tauCloud projects. No dependencies: not even
-PACE. Namespace `tau::tun`, xmake target `tau_tun`.
+[中文导读](API.zh-CN.md) · [Home](README.md) · [In-memory tutorial](docs/tutorial/README.md) · [Performance](#performance) · [Tests](#tests)
+
+This guide covers the `tau::tun` packet engine and device adapters. The `tau_tun` target includes both.
+For endpoint parsing and prefix arithmetic alone, see [target selection](README.md#choose-a-target).
+
+![Packet, event and timer paths through the stack](docs/diagrams/stack.svg)
 
 ## Stack (`<tau/tun/stack.hpp>`)
 
-Sans-I/O: the caller feeds IP packets read from the device with `input()`, writes every `pop_output()` packet
-back, handles `pop_event()`, and calls `advance()` at `next_deadline()`. All calls take the current time, so
-the stack runs on any event loop and tests run in simulated time.
+Drive a stack from one thread at a time. The caller supplies timestamps, so the same code works with
+a real event loop or a simulated clock.
+
+1. Pass an IP packet and a timestamp to `input()`.
+2. Drain `pop_event()` and handle each event in the application.
+3. Drain `pop_output()` and write the resulting IP packets to the device.
+4. Schedule a wakeup for `next_deadline()` when present. Call `advance(now)`, check both queues again
+   and schedule the next deadline. A rescheduled timer can produce an early wakeup without an event.
 
 - **TCP** terminates locally: a SYN from the device raises `tcp_incoming`; the application decides with
   `tcp_accept()` / `tcp_reject()` (for example after connecting upstream), or sets `auto_accept`.
@@ -59,7 +68,7 @@ checksum helpers.
 
 | Platform | Creation | Configuration | Framing |
 |---|---|---|---|
-| Linux | `/dev/net/tun`, `IFF_TUN | IFF_NO_PI | IFF_MULTI_QUEUE`; `open_queue()` adds queues | rtnetlink | none |
+| Linux | `/dev/net/tun`, `IFF_TUN \| IFF_NO_PI \| IFF_MULTI_QUEUE`; `open_queue()` adds queues | rtnetlink | none |
 | macOS | `utun` kernel control socket | `SIOCSIFMTU`, `SIOCAIFADDR(_IN6)`, `PF_ROUTE` | 4-byte AF |
 | FreeBSD | cloned `/dev/tun`, `TUNSIFHEAD`; descriptor closed, then the interface destroyed | `SIOCSIFMTU`, `SIOCAIFADDR(_IN6)`, `PF_ROUTE` | 4-byte AF |
 | Windows | Wintun (`wintun.dll` loaded at run time, shipped separately) | IP Helper API | none |
