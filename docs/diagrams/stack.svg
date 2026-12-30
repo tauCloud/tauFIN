@@ -1,8 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="768" height="340" viewBox="0 0 960 425" role="img" aria-labelledby="title desc">
   <title id="title">tauFIN · A datagram in memory / 内存中的数据报</title>
   <desc id="desc">The caller feeds an IP packet to the stack, handles a UDP event, supplies a reply and collects the outgoing IP packet. The caller also drives timers. / 应用交入 IP 包，收到 UDP 事件，提供回复数据并取回生成的 IP 包。定时器也由应用驱动。</desc>
-  <defs>
-    <marker id="ink" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#4d4c49"/></marker>
+  <style>
+  @media (prefers-color-scheme: dark) {
+    [fill="#1b1b19"] { fill: #f0f3f6 }
+    [fill="#45443f"] { fill: #c7cdd4 }
+    [fill="#ae3018"] { fill: #ff8065 }
+    [fill="#fff"] { fill: #0d1117 }
+    [stroke="#1b1b19"] { stroke: #f0f3f6 }
+    [stroke="#45443f"] { stroke: #c7cdd4 }
+    [stroke="#898883"] { stroke: #87919c }
+    [stroke="#ae3018"] { stroke: #ff8065 }
+  }
+</style>
+<defs>
+    <marker id="ink" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#45443f"/></marker>
     <marker id="red" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#ae3018"/></marker>
   </defs>
   <rect width="960" height="425" fill="#fff"/>
@@ -10,11 +22,11 @@
     <text x="28" y="42" fill="#ae3018" font-size="16" font-weight="700">FIG. 01</text>
     <text x="118" y="43" font-size="22" font-weight="700">A datagram in memory   /   内存中的数据报</text>
     <text x="930" y="43" text-anchor="end" font-size="17" font-weight="700">tauFIN</text>
-    <path d="M28 57H930" stroke="#252422" stroke-width="1.5"/>
-    <g stroke="#94938c" fill="#fff" stroke-width="1.2">
+    <path d="M28 57H930" stroke="#1b1b19" stroke-width="1.5"/>
+    <g stroke="#898883" fill="#fff" stroke-width="1.2">
       <rect x="28" y="95" width="182" height="84"/>
       <rect x="28" y="225" width="182" height="84"/>
-      <rect x="370" y="95" width="220" height="214" stroke="#151513"/>
+      <rect x="370" y="95" width="220" height="214" stroke="#1b1b19"/>
       <rect x="750" y="95" width="182" height="214"/>
     </g>
     <rect x="370" y="95" width="4" height="214" fill="#ae3018"/>
@@ -24,13 +36,13 @@
       <text x="480" y="195">tau::tun::stack</text>
       <text x="841" y="195">Application</text>
     </g>
-    <g text-anchor="middle" font-size="17" fill="#46443f">
+    <g text-anchor="middle" font-size="17" fill="#45443f">
       <text x="119" y="159">请求包</text>
       <text x="119" y="289">应答包</text>
       <text x="480" y="220">用户态协议栈</text>
       <text x="841" y="220">应用处理逻辑</text>
     </g>
-    <g fill="none" stroke-width="1.8" stroke="#4d4c49" marker-end="url(#ink)">
+    <g fill="none" stroke-width="1.8" stroke="#45443f" marker-end="url(#ink)">
       <path d="M210 137H366"/>
       <path d="M590 137H746"/>
       <path d="M480 359V313" stroke-dasharray="5 5"/>
