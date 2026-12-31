@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="312" viewBox="0 0 860 312" role="img" aria-labelledby="t d">
+<title id="t">一次 UDP 收发</title>
+<desc id="d">应用传入 IP 包，取出 UDP 事件，发送应答，再取走要发出的 IP 包。时钟也由应用推进。</desc>
+<style>
+  text { font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; font-size: 15px; fill: #1f2328 }
+  .b { font-weight: 600 } .s { font-size: 13.5px; fill: #59636e } .r { fill: #c4320a } .m { text-anchor: middle } .e { text-anchor: end }
+  .bg { fill: #ffffff } .zone { fill: #f6f8fa; stroke: #d1d9e0 } .box { fill: #ffffff; stroke: #818b98 } .new { fill: #fff1ec; stroke: #c4320a; stroke-width: 1.8 }
+  .opt { stroke-dasharray: 5 4 } .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 6px; stroke-linejoin: round } .zh { stroke: #f6f8fa }
+  path { fill: none; stroke: #59636e; stroke-width: 1.8 } path.r { fill: none; stroke: #c4320a } .life { stroke: #d1d9e0; stroke-width: 1.4 } .reply { stroke-dasharray: 6 4 }
+  .ai { fill: #59636e; stroke: none } .ar { fill: #c4320a; stroke: none } circle { fill: #59636e } circle.r { fill: #c4320a }
+  @media (prefers-color-scheme: dark) {
+    text { fill: #f0f6fc } .s { fill: #9198a1 } .r { fill: #ff8a6b } .bg { fill: #0d1117 } .zone { fill: #161b22; stroke: #3d444d }
+    .box { fill: #0d1117; stroke: #6e7681 } .new { fill: #2b1712; stroke: #ff8a6b } .halo { stroke: #0d1117 } .zh { stroke: #161b22 }
+    path { stroke: #9198a1 } path.r { stroke: #ff8a6b } .life { stroke: #3d444d } .ai { fill: #9198a1 } .ar { fill: #ff8a6b } circle { fill: #9198a1 } circle.r { fill: #ff8a6b }
+  }
+</style>
+<defs>
+<marker id="i" markerWidth="11" markerHeight="11" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 8 8"><path d="M0 0L8 4L0 8Z" class="ai"/></marker>
+<marker id="r" markerWidth="11" markerHeight="11" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 8 8"><path d="M0 0L8 4L0 8Z" class="ar"/></marker>
+</defs>
+<rect width="860" height="312" class="bg"/>
+<rect x="12" y="46" width="150" height="56" rx="6" class="box"/>
+<text x="87.0" y="79.0" class="b m">收到的 IP 包</text>
+<rect x="12" y="186" width="150" height="56" rx="6" class="box"/>
+<text x="87.0" y="219.0" class="b m">待发送的 IP 包</text>
+<rect x="300" y="16" width="220" height="256" rx="10" class="zone"/>
+<text x="314" y="40" class="b">tau::tun::stack</text>
+<rect x="670" y="46" width="178" height="196" rx="6" class="box"/>
+<text x="759.0" y="149.0" class="b m">应用逻辑</text>
+<path d="M162 74H293" class="" marker-end="url(#i)"/>
+<text x="230" y="62" class="halo m">1  input()</text>
+<path d="M520 74H663" class="" marker-end="url(#i)"/>
+<text x="594" y="62" class="halo m">2  pop_event()</text>
+<path d="M670 214H527" class="" marker-end="url(#i)"/>
+<text x="596" y="202" class="halo m">3  udp_send()</text>
+<path d="M300 214H169" class="" marker-end="url(#i)"/>
+<text x="234" y="202" class="halo m">4  pop_output()</text>
+<text x="410" y="150" class="m s">校验、分片、</text>
+<text x="410" y="172" class="m s">会话、定时器</text>
+<text x="430" y="300" class="m s">advance(now) 推进定时器，时钟由应用提供。</text>
+</svg>

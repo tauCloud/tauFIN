@@ -1,34 +1,22 @@
 # tauFIN
 
-English · [简体中文](README.zh-CN.md)　|　[Hands-on tutorial](docs/tutorial/README.md) · [API guide](API.md) · [Release notes](RELEASE_NOTES.md)
+English · [简体中文](README.zh-CN.md) · [API guide](API.md) · [Release notes](RELEASE_NOTES.md)
 
-**Framework for IP Networking**
+A C++23 library for IPv4 and IPv6. Use it to parse addresses, to process IP packets in memory, or to work with a real TUN device. It has no third-party runtime dependencies.
 
-tauFIN is a C++23 library for IPv4 and IPv6. Parse addresses, process IP packets in memory or connect a native TUN interface to your event loop. The runtime needs no third-party packages and builds independently of PACE.
+![Three nested libraries. tau_endpoint handles addresses, ports and prefixes. tau_net adds interfaces and route changes. tau_tun adds the IP, ICMP, UDP and TCP stack and TUN devices.](docs/diagrams/targets.svg)
 
-[0.1.0 Alpha 2](RELEASE_NOTES.md) is a testing preview. See also [Alpha 1](https://github.com/tauCloud/tauFIN/releases/tag/v0.1.0-alpha.1).
+Each outer library includes everything inside it. Link the one you need:
 
-## Choose a target
-
-| What you need | Xmake target | Start here |
+| You want to | Xmake target | Header |
 |---|---|---|
-| Parse endpoints and prefixes, normalize numeric addresses | `tau_endpoint` | [Endpoint text](include/tau/net/endpoint.hpp) · [Prefixes](include/tau/tun/address.hpp) |
-| Inspect interfaces or follow route changes | `tau_net` | [Route API](include/tau/tun/route.hpp) |
-| Process IP, ICMP, UDP and TCP or use a native TUN adapter | `tau_tun` | [Stack](include/tau/tun/stack.hpp) · [Devices](include/tau/tun/device.hpp) |
+| Parse addresses, ports and prefixes | `tau_endpoint` | [endpoint.hpp](include/tau/net/endpoint.hpp) · [address.hpp](include/tau/tun/address.hpp) |
+| List interfaces and follow route changes | `tau_net` | [route.hpp](include/tau/tun/route.hpp) |
+| Process IP packets or use a TUN device | `tau_tun` | [stack.hpp](include/tau/tun/stack.hpp) · [device.hpp](include/tau/tun/device.hpp) |
 
-Each row includes the capabilities above it. For address handling alone, include [net/endpoint.lua](net/endpoint.lua) in the parent project and depend on `tau_endpoint`. Only `tau_tun` implements TUN device access. Creating a device typically requires elevated privileges. Windows device access also requires Wintun.
+## Build
 
-## Try the packet engine
-
-[Run a UDP exchange in memory](docs/tutorial/README.md) and see a two-minute session expire immediately on a simulated clock. The example needs no sockets, device or administrator access.
-
-![The application supplies packets and time, consumes stack events and handles packets for output.](docs/diagrams/stack.svg)
-
-The `tau::tun::stack` engine leaves scheduling, packet transport and peer authorization to the application. You can test the same logic with byte buffers before connecting an interface.
-
-## Build and test
-
-Run from the repository root with Xmake 3 or later and a C++23 compiler. The test target uses doctest.
+With Xmake 3 and a C++23 compiler, run from the repository root:
 
 ```sh
 xmake f -c -m debug -y
@@ -36,8 +24,12 @@ xmake build -a -y
 xmake test
 ```
 
-The [API guide](API.md) covers the event loop, platform-specific setup, benchmarks and tests. When upgrading, rebuild all three archives together. `tau::tun::ip_prefix` now lives in `<tau/tun/address.hpp>` and remains available through `<tau/tun/device.hpp>`. Existing TIDE namespace aliases preserve the endpoint API.
+If you only need address parsing, include [net/endpoint.lua](net/endpoint.lua) in your project and depend on `tau_endpoint`.
 
-## License and origin
+The stack starts no threads and touches no network. Your program feeds it packets and time, so you can test without a device or administrator rights. [Exchange a UDP packet in memory](docs/tutorial/README.md) takes a few minutes. For real devices, see the [API guide](API.md). Creating a TUN device usually needs elevated privileges, and Windows also needs Wintun.
 
-[MIT](LICENSE). The first extraction came from [tauEDGE at bf26abe](https://github.com/tauCloud/tauEDGE/tree/bf26abeb8a3093207a5defbce70d31a6b39485a6). Earlier publications retain their original terms.
+This is [0.1.0 Alpha 2](RELEASE_NOTES.md), a testing preview. Rebuild all three static libraries together when you upgrade.
+
+## License
+
+[MIT](LICENSE). The code was first extracted from [tauEDGE bf26abe](https://github.com/tauCloud/tauEDGE/tree/bf26abeb8a3093207a5defbce70d31a6b39485a6). Earlier publications keep their original terms.

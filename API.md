@@ -1,9 +1,9 @@
 # tau_tun
 
-[中文导读](API.zh-CN.md) · [Home](README.md) · [In-memory tutorial](docs/tutorial/README.md) · [Performance](#performance) · [Tests](#tests)
+[中文导读](API.zh-CN.md) · [tauFIN](README.md) · [In-memory example](docs/tutorial/README.md) · [Performance](#performance) · [Tests](#tests)
 
 This guide covers the `tau::tun` packet engine and device adapters. The `tau_tun` target includes both.
-For endpoint parsing and prefix arithmetic alone, see [target selection](README.md#choose-a-target).
+For endpoint parsing and prefix arithmetic alone, see [target selection](README.md#taufin).
 
 ![Packet, event and timer paths through the stack](docs/diagrams/stack.svg)
 

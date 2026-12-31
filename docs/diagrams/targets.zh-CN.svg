@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="310" viewBox="0 0 860 310" role="img" aria-labelledby="t d">
+<title id="t">tauFIN 库结构</title>
+<desc id="d">tau_tun 提供协议栈和 TUN 设备，依赖 tau_net。tau_net 依赖 tau_endpoint。应用可以只链接其中一层。</desc>
+<style>
+  text { font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; font-size: 15px; fill: #1f2328 }
+  .b { font-weight: 600 } .s { font-size: 13.5px; fill: #59636e } .r { fill: #c4320a } .m { text-anchor: middle } .e { text-anchor: end }
+  .bg { fill: #ffffff } .zone { fill: #f6f8fa; stroke: #d1d9e0 } .box { fill: #ffffff; stroke: #818b98 } .new { fill: #fff1ec; stroke: #c4320a; stroke-width: 1.8 }
+  .opt { stroke-dasharray: 5 4 } .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 6px; stroke-linejoin: round } .zh { stroke: #f6f8fa }
+  path { fill: none; stroke: #59636e; stroke-width: 1.8 } path.r { fill: none; stroke: #c4320a } .life { stroke: #d1d9e0; stroke-width: 1.4 } .reply { stroke-dasharray: 6 4 }
+  .ai { fill: #59636e; stroke: none } .ar { fill: #c4320a; stroke: none } circle { fill: #59636e } circle.r { fill: #c4320a }
+  @media (prefers-color-scheme: dark) {
+    text { fill: #f0f6fc } .s { fill: #9198a1 } .r { fill: #ff8a6b } .bg { fill: #0d1117 } .zone { fill: #161b22; stroke: #3d444d }
+    .box { fill: #0d1117; stroke: #6e7681 } .new { fill: #2b1712; stroke: #ff8a6b } .halo { stroke: #0d1117 } .zh { stroke: #161b22 }
+    path { stroke: #9198a1 } path.r { stroke: #ff8a6b } .life { stroke: #3d444d } .ai { fill: #9198a1 } .ar { fill: #ff8a6b } circle { fill: #9198a1 } circle.r { fill: #ff8a6b }
+  }
+</style>
+<defs>
+<marker id="i" markerWidth="11" markerHeight="11" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 8 8"><path d="M0 0L8 4L0 8Z" class="ai"/></marker>
+<marker id="r" markerWidth="11" markerHeight="11" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 8 8"><path d="M0 0L8 4L0 8Z" class="ar"/></marker>
+</defs>
+<rect width="860" height="310" class="bg"/>
+<rect x="16" y="16" width="130" height="278" rx="6" class="box"/>
+<text x="81" y="150" class="b m">你的</text>
+<text x="81" y="172" class="b m">应用</text>
+<rect x="230" y="16" width="614" height="70" rx="6" class="box"/>
+<text x="250" y="58" class="b">tau_tun</text>
+<text x="824" y="58" class="e">IP、ICMP、UDP、TCP 协议栈 · TUN 设备</text>
+<path d="M146 51H223" class="" marker-end="url(#i)"/>
+<path d="M537 86V113" class="" marker-end="url(#i)"/>
+<rect x="230" y="120" width="614" height="70" rx="6" class="box"/>
+<text x="250" y="162" class="b">tau_net</text>
+<text x="824" y="162" class="e">网络接口 · 路由变化</text>
+<path d="M146 155H223" class="" marker-end="url(#i)"/>
+<path d="M537 190V217" class="" marker-end="url(#i)"/>
+<rect x="230" y="224" width="614" height="70" rx="6" class="box"/>
+<text x="250" y="266" class="b">tau_endpoint</text>
+<text x="824" y="266" class="e">地址 · 端口 · 前缀</text>
+<path d="M146 259H223" class="" marker-end="url(#i)"/>
+</svg>

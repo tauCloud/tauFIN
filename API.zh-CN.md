@@ -1,6 +1,6 @@
 # tauFIN API 导读
 
-[English reference](API.md) · [首页](README.zh-CN.md) · [动手教程](docs/tutorial/README.zh-CN.md)
+[English reference](API.md) · [tauFIN](README.zh-CN.md) · [内存收发示例](docs/tutorial/README.zh-CN.md)
 
 [地址与路由](#地址与路由) · [事件循环](#事件循环) · [会话处理](#会话处理) · [设备接入](#设备接入) · [验证](#验证)
 
@@ -18,9 +18,9 @@
 
 ## 事件循环
 
-`tau::tun::stack` 接受 IP 数据包和时间戳，由调用方安排读写和唤醒。单个实例同一时间只由一个线程操作。可先使用[内存收发教程](docs/tutorial/README.zh-CN.md)验证流程。
+`tau::tun::stack` 接受 IP 数据包和时间戳，由调用方安排读写和唤醒。单个实例同一时间只由一个线程操作。可先使用[内存收发示例](docs/tutorial/README.zh-CN.md)验证流程。
 
-![应用交入 IP 包，协议栈产生事件，应用给出应答并取走输出包](docs/diagrams/stack.svg)
+![应用交入 IP 包，协议栈产生事件，应用给出应答并取走输出包](docs/diagrams/stack.zh-CN.svg)
 
 1. 用 `input(packet, now)` 传入一个完整的 IP 包。时间采用 `tau::tun::clock` 对应的单调时钟。
 2. 循环调用 `pop_event()`，处理所有待办事件。事件携带会话信息，UDP 事件还携带消息内容。
